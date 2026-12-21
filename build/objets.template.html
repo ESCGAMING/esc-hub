@@ -1981,6 +1981,11 @@ html[data-game=wz]:not([data-theme=light]) .xg-hero,html[data-game=wz]:not([data
 .cod-hp{margin:4px 0;padding-left:22px;display:grid;gap:3px;font-size:13px}.cod-hp li::marker{color:var(--accent);font-weight:900}.cod-rot{font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(var(--arv),.1);border:1px solid rgba(var(--arv),.3)}
 .cod-mini2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cod-mini2 a{display:grid;gap:4px;color:var(--muted);text-decoration:none;font-size:11.5px}.cod-mini2 img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#0d0f14}
 .cod-mini2 a{cursor:zoom-in}.cod-zoom{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:grid;place-items:center;cursor:zoom-out;animation:fadeIn .2s}.cod-zoom img{max-width:94vw;max-height:94vh;border-radius:14px}
+
+#langBtn{gap:7px;padding:0 10px}#langBtn svg{width:22px;height:15px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.3);flex:none}#langBtn b{font-size:12px;letter-spacing:.04em}
+@media (max-width:760px){#langBtn b{display:none}#langBtn{padding:0 9px}}
+iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.goog-tooltip,#gte{display:none!important}body{top:0!important;position:static!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
 </style>
 </head>
 <body>
@@ -1989,12 +1994,13 @@ html[data-game=wz]:not([data-theme=light]) .xg-hero,html[data-game=wz]:not([data
 <script>setTimeout(function(){var s=document.getElementById("splash");if(s)s.classList.add("out");},5000);</script>
 <div id="pbar" aria-hidden="true"></div>
 <header>
-  <div class="gsw"><a class="logo" href="#home" onclick="setTab('home');return false"><span class="key">ESC</span><span class="wm"><b>ESC</b><small id="gswSub">ROB RUN · Database</small></span></a><button class="gsw-b" id="gswB" aria-haspopup="true" aria-expanded="false" title="Changer de jeu"><img id="gswImg" alt=""><span id="gswName">ROB RUN</span><span class="gsw-a">▾</span></button><div class="gsw-m" id="gswM" role="menu"></div></div>
+  <div class="gsw"><a class="logo notranslate" translate="no" href="#home" onclick="setTab('home');return false"><span class="key">ESC</span><span class="wm"><b>ESC</b><small id="gswSub">ROB RUN · Database</small></span></a><button class="gsw-b" id="gswB" aria-haspopup="true" aria-expanded="false" title="Changer de jeu"><img id="gswImg" alt=""><span id="gswName">ROB RUN</span><span class="gsw-a">▾</span></button><div class="gsw-m" id="gswM" role="menu"></div></div>
   <nav id="tabs"></nav>
   <div class="hdr">
     <span class="chip2" id="streakChip" title="Jours de visite d’affilée"><span class="flame">🔥</span><b id="stk">1</b></span>
     <button class="chip2" id="liteBtn" title="Effets visuels"><span>⚡</span><b id="liteLbl">Auto</b></button>
     <button class="chip2" id="sndBtn" title="Sons"><span>🔇</span></button>
+    <button class="chip2 notranslate" id="langBtn" translate="no" title="English version"></button>
     <button class="chip2" id="accBtn" title="Thème et couleur du site"><span>🎨</span></button>
     <button class="chip2" id="themeBtn" title="Changer de thème (sombre, clair, néon violet, néon bleu)"><span>☀️</span></button>
   </div>
@@ -6050,6 +6056,30 @@ function codStrat(app){ const g=codG(), L=COD_STRAT[g], P=D.cod[g].perks||{};
   <p class="muted fn-src">Les règles du jeu (Circle Collapse, Goulag, Jailbreak, Fire Sale, Restock, Resurgence) viennent de Wikipédia. Classement des atouts : CODMunity. Les conseils sont des bases générales.</p>`;
   bindCod(app);
 }
+
+// ---- bouton FR / EN : traduction anglaise par Google Traduction ----
+(function(){
+  const b=document.getElementById("langBtn"); if(!b) return;
+  const EN=localStorage.getItem("esc_lang")==="en";
+  const FR='<svg viewBox="0 0 3 2" aria-hidden="true"><path fill="#002654" d="M0 0h1v2H0z"/><path fill="#fff" d="M1 0h1v2H1z"/><path fill="#ce1126" d="M2 0h1v2H2z"/></svg>';
+  const UK='<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="ukS"><path d="M0 0v30h60V0z"/></clipPath><clipPath id="ukT"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#ukS)"><path d="M0 0v30h60V0z" fill="#012169"/><path d="M0 0l60 30m0-30L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30m0-30L0 30" clip-path="url(#ukT)" stroke="#C8102E" stroke-width="4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></g></svg>';
+  b.innerHTML=EN?FR+"<b>FR</b>":UK+"<b>EN</b>";
+  b.title=EN?"Version française":"English version";
+  const clear=()=>{ const h=location.hostname; ["","domain="+h+";","domain=."+h+";"].forEach(d=>{ document.cookie="googtrans=;"+d+"path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT"; }); };
+  b.onclick=()=>{ if(EN){ localStorage.removeItem("esc_lang"); clear(); } else { localStorage.setItem("esc_lang","en"); document.cookie="googtrans=/fr/en;path=/"; }
+    showToast(EN?"🇫🇷 Retour en français…":"🇬🇧 Switching to English…"); setTimeout(()=>location.reload(),350); };
+  if(!EN){ clear(); return; }
+  document.cookie="googtrans=/fr/en;path=/";
+  // noms propres (maps, armes, lieux) : jamais traduits
+  const KEEP=".cod-mc>div>b,.cod-mw b,.xg-map b,.bs-map b,.va-map b,#fnM .fn-mt h2,.cod-poi b,.cod-loc h2,.cod-wtabs b,.wm b,#gswSub";
+  const keep=r=>{ (r.querySelectorAll?r:document).querySelectorAll(KEEP).forEach(e=>e.setAttribute("translate","no")); };
+  keep(document); new MutationObserver(M=>M.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1){ if(n.matches&&n.matches(KEEP)) n.setAttribute("translate","no"); keep(n); } }))).observe(document.body,{childList:true,subtree:true});
+  window.googleTranslateElementInit=function(){ try{ new google.translate.TranslateElement({pageLanguage:"fr",includedLanguages:"en",autoDisplay:false},"gte"); }catch(e){} };
+  const d=document.createElement("div"); d.id="gte"; document.body.append(d);
+  const sc=document.createElement("script"); sc.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+  sc.onerror=()=>showToast("Translation unavailable: use your browser's translate option");
+  document.body.append(sc);
+})();
 
 </script>
 </body>
