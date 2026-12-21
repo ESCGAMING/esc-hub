@@ -2003,6 +2003,23 @@ iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.g
 .logo-img img{width:100%;height:100%;object-fit:cover;display:block;filter:contrast(1.08)}
 .key.logo-img::after{inset:0;border-radius:inherit;background:radial-gradient(60% 60% at 50% 45%,transparent 55%,rgba(var(--arv),.28))}
 .logo:hover .key.logo-img img{filter:contrast(1.15) brightness(1.12)}
+
+.qcalc{margin:0 0 18px;padding:16px 18px;border-radius:18px;border:1px solid rgba(var(--arv),.35);background:linear-gradient(135deg,rgba(var(--arv),.12),var(--panel))}
+.qcalc h2{margin:0 0 12px;font-size:18px}
+.qc-in{display:grid;grid-template-columns:1.4fr 1fr .6fr;gap:10px}
+.qc-in>*{min-width:0}.qc-in .lvseg{display:flex;width:100%;box-sizing:border-box}.qc-in .lvseg button{flex:1;min-width:0}.qc-in input,.qc-in select{width:100%;min-width:0}
+.qc-in label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.qc-in input,.qc-in select{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:16px;font-weight:700}
+.qc-in input:focus,.qc-in select:focus{outline:none;border-color:rgba(var(--arv),.7);box-shadow:0 0 0 3px rgba(var(--arv),.18)}
+.qc-mix{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:var(--muted)}.qc-mix input{flex:1;accent-color:var(--accent)}.qc-mix[hidden]{display:none}
+.qc-res{display:grid;gap:2px;margin:14px 0 10px}.qc-res small{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.qc-res b{font-size:34px;line-height:1.1;color:var(--accent)}.qc-res span{font-size:13px;color:var(--muted)}
+.qc-lv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.qc-lv button{display:grid;gap:2px;padding:8px 6px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer;text-align:center;transition:border-color .15s,transform .15s}
+.qc-lv button:hover{transform:translateY(-2px)}.qc-lv button.on{border-color:var(--accent);background:rgba(var(--arv),.16)}
+.qc-lv small{font-size:11px;color:var(--muted)}.qc-lv b{font-size:13.5px}.qc-lv em{font-style:normal;font-size:11px;color:var(--accent);font-weight:800}
+.qc-err{color:#ff6b6b;font-weight:700;margin:12px 0 0}.qc-empty{margin:12px 0 0}.qc-note{font-size:11.5px;margin:10px 0 0}
+@media (max-width:640px){.qc-in{grid-template-columns:1fr}.qc-lv{grid-template-columns:repeat(3,1fr)}.qc-res b{font-size:28px}}
 </style>
 </head>
 <body>
@@ -2495,7 +2512,8 @@ function renderCalc(app){
   const tot1 = lines.reduce((a,{i,n})=>a+(priceAt(i,1)||0)*n,0);
   const pol = lines.reduce((a,{i,n})=>a+(i.police||0)*n,0);
   app.innerHTML=`<h1>Calculateur de butin</h1>
-    <p class="lead">Ajoute ce que tu transportes pour connaître sa valeur à la revente selon ton niveau criminel. Ton sac est sauvegardé dans ton navigateur.</p>
+    <p class="lead">Tape directement la valeur de ton sac, ou ajoute objet par objet ce que tu transportes, pour connaître sa valeur à la revente selon ton niveau criminel. Ton sac est sauvegardé dans ton navigateur.</p>
+    ${qcHtml()}
     <div class="lenny"><div>
       <div class="bar"><input type="search" id="cq" placeholder="Ajouter un objet : tape son nom…" value="${esc(state.q)}">
         <label class="lvsel">Niveau criminel <select id="lvl">${[1,2,3,4,5].map(l=>`<option ${l===state.lvl?"selected":""}>${l}</option>`).join("")}</select></label></div>
@@ -2513,6 +2531,7 @@ function renderCalc(app){
     <footer>Les bonus de niveau viennent des prix par niveau de chaque objet. Données compilées depuis robrun.info le ${D.date}.</footer>`;
   const cq=document.getElementById("cq"); cq.oninput=e=>{state.q=e.target.value;render();const n=document.getElementById("cq");n.focus();n.setSelectionRange(n.value.length,n.value.length);};
   document.getElementById("lvl").onchange=e=>{state.lvl=+e.target.value;render();};
+  bindQc(app);
   app.querySelectorAll("[data-add]").forEach(e=>e.onclick=()=>{bag[e.dataset.add]=(bag[e.dataset.add]||0)+1;saveBag();render();});
   app.querySelectorAll("[data-inc]").forEach(e=>e.onclick=()=>{bag[e.dataset.inc]++;saveBag();render();});
   app.querySelectorAll("[data-dec]").forEach(e=>e.onclick=()=>{if(--bag[e.dataset.dec]<=0)delete bag[e.dataset.dec];saveBag();render();});
@@ -2520,6 +2539,40 @@ function renderCalc(app){
   app.querySelectorAll("[data-go]").forEach(e=>e.onclick=()=>openD(e.dataset.go));
   const c=document.getElementById("clear"); if(c) c.onclick=()=>{bag={};saveBag();render();};
 }
+
+// ---- Calcul rapide : valeur du sac tapée directement ----
+const QC_BON=(()=>{ const m=(D.mech||[]).find(x=>/Niveaux et bonus/.test(x.h)); const out={b:[0,0,0,0,0],c:[0,0,0,0,0]};
+  if(m) m.rows.slice(1).forEach(r=>{ const l=+r[0]; if(l>=1&&l<=5){ out.b[l-1]=parseFloat(String(r[1]).replace(/[^\d.,-]/g,"").replace(",","."))||0; out.c[l-1]=parseFloat(String(r[2]).replace(/[^\d.,-]/g,"").replace(",","."))||0; } });
+  return out; })();
+var QCK=(()=>{ try{ return Object.assign({v:"",t:"b",mix:50},JSON.parse(localStorage.getItem("rr_qcalc"))||{}); }catch(e){ return {v:"",t:"b",mix:50}; } })();
+function qcParse(t){ t=String(t||"").trim().toLowerCase().replace(/\s|\u00a0|\u202f|\$|€/g,""); if(!t) return 0;
+  const m=t.match(/^([\d.,]+)(k|m|md|b)?$/); if(!m) return NaN;
+  let n=m[1]; if(m[2]){ n=parseFloat(n.replace(",",".")); return Math.round(n*(m[2]==="k"?1e3:m[2]==="m"?1e6:1e9)); }
+  return parseInt(n.replace(/[.,]/g,""),10); }
+function qcAt(base,l){ const b=QC_BON.b[l-1]/100, c=QC_BON.c[l-1]/100;
+  if(QCK.t==="b") return Math.round(base*(1+b)); if(QCK.t==="c") return Math.round(base*(1+c));
+  const p=(QCK.mix||0)/100; return Math.round(base*(1-p)*(1+b)+base*p*(1+c)); }
+function qcOut(){ const base=qcParse(QCK.v), L=state.lvl||1;
+  if(!QCK.v) return `<p class="muted qc-empty">Tape la valeur affichée de ton sac (prix de base, niveau 1) : par exemple 850000, 850k ou 1,2M.</p>`;
+  if(!(base>=0)) return `<p class="qc-err">Valeur pas comprise. Écris un nombre, par exemple 850000, 850k ou 1,2M.</p>`;
+  const v=qcAt(base,L);
+  return `<div class="qc-res"><small>À ton niveau criminel ${L}</small><b class="bump">${fmt(v)}</b><span>${L>1?`+${fmt(v-base)} grâce au niveau ${L}`:"Pas de bonus au niveau 1"}</span></div>
+    <div class="qc-lv">${[1,2,3,4,5].map(l=>`<button data-qcl="${l}" class="${l===L?"on":""}"><small>Niveau ${l}</small><b>${fmt(qcAt(base,l))}</b><em>${QCK.t==="c"?"+"+QC_BON.c[l-1]+"%":QCK.t==="b"?"+"+QC_BON.b[l-1]+"%":""}</em></button>`).join("")}</div>`; }
+function qcHtml(){ return `<section class="qcalc"><h2>⚡ Calcul rapide</h2>
+  <div class="qc-in"><label>Valeur de ton sac<input id="qcV" inputmode="decimal" autocomplete="off" placeholder="ex. 850000 ou 1,2M" value="${esc(QCK.v)}"></label>
+    <label>Ce qu’il contient<select id="qcT"><option value="b" ${QCK.t==="b"?"selected":""}>🎒 Objets (receleur)</option><option value="c" ${QCK.t==="c"?"selected":""}>📦 Cargaisons (contrebandier)</option><option value="m" ${QCK.t==="m"?"selected":""}>🔀 Un peu des deux</option></select></label>
+    <label>Niveau criminel<select id="qcL">${[1,2,3,4,5].map(l=>`<option ${l===state.lvl?"selected":""}>${l}</option>`).join("")}</select></label></div>
+  <div class="qc-mix" ${QCK.t==="m"?"":"hidden"}><span>Part de cargaisons : <b id="qcMv">${QCK.mix}%</b></span><input type="range" id="qcM" min="0" max="100" step="5" value="${QCK.mix}"></div>
+  <div id="qcOut">${qcOut()}</div>
+  <p class="muted qc-note">Bonus du jeu : objets +${QC_BON.b.join("/+")} %, cargaisons +${QC_BON.c.join("/+")} % du niveau 1 au niveau 5 (données robrun.info).</p></section>`; }
+function bindQc(app){ const sv=()=>localStorage.setItem("rr_qcalc",JSON.stringify(QCK)), up=()=>{ const o=app.querySelector("#qcOut"); if(o){ o.innerHTML=qcOut(); bindQcL(app); } };
+  const v=app.querySelector("#qcV"); if(!v) return;
+  v.oninput=()=>{ QCK.v=v.value; sv(); up(); };
+  app.querySelector("#qcT").onchange=e=>{ QCK.t=e.target.value; sv(); app.querySelector(".qc-mix").hidden=QCK.t!=="m"; up(); };
+  app.querySelector("#qcM").oninput=e=>{ QCK.mix=+e.target.value; app.querySelector("#qcMv").textContent=QCK.mix+"%"; sv(); up(); };
+  app.querySelector("#qcL").onchange=e=>{ state.lvl=+e.target.value; render(); };
+  bindQcL(app); }
+function bindQcL(app){ app.querySelectorAll("[data-qcl]").forEach(b=>b.onclick=()=>{ state.lvl=+b.dataset.qcl; render(); }); }
 
 // ================= Rétention =================
 const LS={get:(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
