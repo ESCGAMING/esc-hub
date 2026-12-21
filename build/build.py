@@ -1,0 +1,145 @@
+"""Builds ../index.html from rr.json, mech.json, cache/img and objets.template.html.
+
+Usage: python build.py                   (single self-contained index.html)
+       python build.py --images-a-part  (images in ../img/, lighter page)
+"""
+import base64, json, os, re, shutil, sys
+
+B = os.path.dirname(os.path.abspath(__file__))
+W = os.path.dirname(B)
+
+d = json.load(open(os.path.join(B, "rr.json"), encoding="utf-8"))
+d["mech"] = json.load(open(os.path.join(B, "mech.json"), encoding="utf-8")) if os.path.exists(os.path.join(B, "mech.json")) else []
+
+imgdir = os.path.join(B, "cache", "img")
+INLINE = "--images-a-part" not in sys.argv  # par défaut tout dans index.html ; --images-a-part : images dans ../img/
+if not INLINE:
+    os.makedirs(os.path.join(W, "img"), exist_ok=True)
+imgs, missing = {}, 0
+for i in d["items"]:
+    i["name"] = (i.get("name") or "").replace("\\u00A0", "\u00a0").replace("\\U00A0", "\u00a0")
+    src = i.pop("img", None)
+    i["imgk"] = None
+    if not src:
+        continue
+    key = src.strip("/").replace("/", "_").rsplit(".", 1)[0]
+    f = os.path.join(imgdir, os.path.basename(src))
+    if os.path.exists(f) and os.path.getsize(f) > 200:
+        if key not in imgs:
+            if INLINE:
+                imgs[key] = "data:image/webp;base64," + base64.b64encode(open(f, "rb").read()).decode()
+            else:
+                dst = os.path.join(W, "img", key + ".webp")
+                if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(f):
+                    shutil.copyfile(f, dst)
+                imgs[key] = "img/" + key + ".webp"
+        i["imgk"] = key
+    else:
+        missing += 1
+# ---- comparaison avec la version précédente (créée par mettre_a_jour.py) ----
+def _num(t):
+    m = re.sub(r"[^0-9]", "", t or "")
+    return int(m) if m else None
+def _vals(i):
+    r = i.get("rows", {})
+    v = {"sell": _num(r.get("Prix de vente") or r.get("Remise au contrebandier")), "buy": _num(r.get("Prix d’achat")),
+         "police": _num(r.get("Saisie par un policier"))}
+    for sc in i.get("secs", []):
+        if (sc.get("h") or "").startswith("Arbre de Lenny"):
+            for row in sc["rows"]:
+                if row["parts"][0] == "Prix de recherche":
+                    v["lenny"] = _num(row["parts"][1])
+    return v
+_pf = os.path.join(B, "rr_prev.json")
+if os.path.exists(_pf):
+    prev = json.load(open(_pf, encoding="utf-8"))
+    pb = {i["id"]: i for i in prev["items"]}
+    cb = {i["id"] for i in d["items"]}
+    chg = []
+    for i in d["items"]:
+        o = pb.get(i["id"])
+        if not o:
+            continue
+        a, b = _vals(o), _vals(i)
+        for f in ("sell", "buy", "police", "lenny"):
+            if a.get(f) and b.get(f) and a[f] != b[f]:
+                chg.append({"id": i["id"], "f": f, "a": a[f], "b": b[f]})
+    d["diff"] = {"from": prev.get("date"), "to": d.get("date"), "chg": chg,
+                 "new": [i["id"] for i in d["items"] if i["id"] not in pb],
+                 "gone": [{"id": k, "name": v.get("name")} for k, v in pb.items() if k not in cb]}
+# ---- données détaillées des bâtiments (carte robrun.info, usage local uniquement) ----
+def _atlas():
+    f = os.path.join(B, "cache", "map", "data.js")
+    if not os.path.exists(f):
+        return None
+    t = open(f, encoding="utf-8").read()
+    A = json.loads(t[t.index("window.ATLAS_DATA=") + 18: t.rindex("}") + 1])
+    out = {}
+    for b in A["buildings"]:
+        out[b["key"]] = {"k": b["key"], "name": b["name"], "reg": b["region"], "desc": b.get("description") or "",
+                         "rew": b.get("rewards") or [], "acc": [], "act": [], "cont": {}, "ckeys": [], "drill": 0,
+                         "nodes": {}, "stat": {}, "rnd": {}, "px": round(b["px"]), "py": round(b["py"])}
+    cargo, cpts = {}, []
+    for p in A["points"]:
+        if p["cat"] == "cargo":
+            cargo[p["region"]] = cargo.get(p["region"], 0) + 1
+            cpts.append([round(p["px"]), round(p["py"]), p["region"]])
+            continue
+        b = out.get(p.get("buildingKey"))
+        if not b:
+            continue
+        c = p["cat"]
+        if c == "access":
+            b["acc"].append({"n": p["name"], "req": p.get("requiredItems") or [], "t": p.get("unlockTimeMs")})
+        elif c == "actions":
+            b["act"].append({"n": p["name"], "req": p.get("requiredItems") or []})
+        elif c == "containers":
+            b["cont"][p["name"]] = b["cont"].get(p["name"], 0) + 1
+            for k in p.get("requiredItems") or []:
+                if k not in b["ckeys"]:
+                    b["ckeys"].append(k)
+            if p.get("drillAllowed"):
+                b["drill"] += 1
+        elif c in ("nodes", "open"):
+            tgt = b["nodes"] if c == "nodes" else b["stat"]
+            for l in p.get("loot") or []:
+                e = tgt.setdefault(l["id"], [0, 0, 0])
+                e[0] += 1; e[1] += l.get("amountMin") or 1; e[2] += l.get("amountMax") or 1
+        elif c == "random":
+            g = re.sub(r"\[\d+\]", "", p.get("group") or "")
+            e = b["rnd"].setdefault(g, {"l": p["name"], "n": 0})
+            e["n"] += 1
+    return {"b": list(out.values()), "cargo": cargo, "cpts": cpts, "alerts": (A.get("site") or {}).get("itemAlerts", {}), "date": A.get("date")}
+_at = _atlas()
+if _at:
+    d["atlas"] = _at
+raw = ""
+if INLINE:
+    raw = "\n".join(k + " " + v.split(",", 1)[1] for k, v in imgs.items())
+    imgs = {}
+d["imgs"] = imgs
+_ff = os.path.join(B, "cache", "fortnite.json")
+if os.path.exists(_ff):
+    d["fn"] = json.load(open(_ff, encoding="utf-8"))
+for _g in ("cs", "va", "lo", "bs", "cod"):
+    _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
+    if os.path.exists(_gf):
+        d[_g] = json.load(open(_gf, encoding="utf-8"))
+_cm = os.path.join(B, "cache", "cod_maps.json")
+if os.path.exists(_cm):
+    d["codm"] = json.load(open(_cm, encoding="utf-8"))
+_sf = os.path.join(B, "cache", "servers.json")
+if os.path.exists(_sf):
+    d["srv"] = json.load(open(_sf, encoding="utf-8"))
+d["cdesc"] = {k: v["desc"] for k, v in json.load(open(os.path.join(B, "cargo_desc.json"), encoding="utf-8")).items()}
+
+js = "window.RR_DATA=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";"
+js = js.replace("</", "<\\/")
+t = open(os.path.join(B, "objets.template.html"), encoding="utf-8").read()
+import datetime
+t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"))
+assert '<script src="data.js"></script>' in t
+blk = ('<script type="text/plain" id="rrimg">' + raw + '</script>') if raw else ""
+open(os.path.join(W, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', blk + "<script>" + js + "</script>"))
+shutil.copyfile(os.path.join(W, "index.html"), os.path.join(W, "ESC-RobRun.html"))  # copie prête à envoyer aux potes
+print(f"items={len(d['items'])} images={len(imgs) or raw.count(chr(10)) + (1 if raw else 0)} missing_images={missing} size={os.path.getsize(os.path.join(W, 'index.html'))//1024} KB")

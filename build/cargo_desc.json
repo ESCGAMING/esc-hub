@@ -1,0 +1,210 @@
+{
+ "valuable_cargo_2": {
+  "desc": "S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_safe_legendary": {
+  "desc": "Ces coffres servent généralement à garder les bijoux les plus chers. S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "collection_reward_cargo_24": {
+  "desc": "Une collection des objets uniques les plus précieux. La collection complète vaut plus que les objets vendus séparément. Se vend à un prix très élevé.",
+  "links": []
+ },
+ "weapon_box_1": {
+  "desc": "Des armes de contrebande. S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "valuable_cargo": {
+  "desc": "S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_alcohol_grade_3": {
+  "desc": "Un contenu bon marché dans une mallette de luxe. Grâce à ce bel emballage, il se vend à Looty Bay bien plus cher qu’il ne vaut réellement.",
+  "links": []
+ },
+ "cargo_safe": {
+  "desc": "Ces coffres servent généralement à garder des bijoux et autres objets de valeur. S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "soft_crystal_3": {
+  "desc": "Une solution concentrée hautement purifiée. Doit être congelée dans un congélateur industriel pour stabiliser sa structure.",
+  "links": []
+ },
+ "hard_crystal_3": {
+  "desc": "A une grande valeur en l’état, mais peut aussi être conditionné sur une paillasse de laboratoire pour la vente au détail.",
+  "links": []
+ },
+ "bush_growing_3": {
+  "desc": "Une plante exotique qui demande du temps et des soins pour développer ses précieuses qualités. Se cultive dans une plantation .",
+  "links": []
+ },
+ "bush_mature_3": {
+  "desc": "Une plante arrivée à maturité, prête à être récoltée, à l’odeur reconnaissable.",
+  "links": []
+ },
+ "bank_cash_bag": {
+  "desc": "Il y a une jolie somme à l’intérieur, mais le sac doit être ouvert sur un établi spécial pour ne pas déclencher la cartouche d’encre.",
+  "links": []
+ },
+ "drugs_bag_2": {
+  "desc": "Un sac rempli de sachets de poudre parfaite. Une marchandise de première qualité, préparée à la perfection. Payée en conséquence, au prix le plus élevé.",
+  "links": []
+ },
+ "cargo_statue_1": {
+  "desc": "Une rare statue d’animal en or. Une pièce de collection précieuse. Vaut la peine d’être vendue.",
+  "links": []
+ },
+ "cargo_newyear_1": {
+  "desc": "Une boîte de fête. Qu’a-t-on bien pu garder pour les fêtes ? S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_minimarket": {
+  "desc": "Ces caisses contiennent beaucoup d’ alcool . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_electronics": {
+  "desc": "Ces caisses contiennent beaucoup d’ électronique . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_equip": {
+  "desc": "Ces caisses contiennent beaucoup d’ équipement . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "collection_reward_cargo_14": {
+  "desc": "Une collection d’objets rares vaut plus qu’une collection d’objets communs. La collection complète vaut plus que les objets vendus séparément. Se vend à un prix élevé.",
+  "links": []
+ },
+ "cargo_medicine": {
+  "desc": "Ces caisses contiennent beaucoup de médicaments . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_ammo": {
+  "desc": "Des armes de contrebande. S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_carparts": {
+  "desc": "Ces caisses contiennent beaucoup de pièces détachées . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_alcohol_grade_2": {
+  "desc": "Un contenu bon marché dans un emballage soigné. Grâce à ce bel emballage, il se vend à Looty Bay bien plus cher qu’il ne vaut réellement.",
+  "links": []
+ },
+ "cargo_jewelry": {
+  "desc": "Ces caisses contiennent beaucoup de bijoux . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "soft_crystal_2": {
+  "desc": "Une solution concentrée hautement purifiée. Doit être congelée dans un congélateur industriel pour stabiliser sa structure.",
+  "links": []
+ },
+ "hard_crystal_2": {
+  "desc": "A une grande valeur en l’état, mais peut aussi être conditionné sur une paillasse de laboratoire pour la vente au détail.",
+  "links": []
+ },
+ "bush_growing_2": {
+  "desc": "Une plante exotique qui demande du temps et des soins pour développer ses précieuses qualités. Se cultive dans une plantation .",
+  "links": []
+ },
+ "bush_mature_2": {
+  "desc": "Une plante arrivée à maturité, prête à être récoltée, à l’odeur reconnaissable.",
+  "links": []
+ },
+ "reagents_2": {
+  "desc": "Servent à fabriquer des cristaux de meilleure qualité dans un laboratoire de chimie .",
+  "links": []
+ },
+ "drugs_bag_1": {
+  "desc": "Un sac rempli de sachets de poudre pure. Vaut bien plus que la poudre ordinaire.",
+  "links": []
+ },
+ "reagents_1": {
+  "desc": "Servent à fabriquer des cristaux dans un laboratoire de chimie .",
+  "links": []
+ },
+ "cargo_newyear_common_1": {
+  "desc": "Une boîte avec un nœud. Qu’a-t-on caché dedans ? S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_newyear_common_2": {
+  "desc": "Une boîte ornée de sapins. À son poids, il y a quelque chose dedans. S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_minimarket_common": {
+  "desc": "Ces caisses contiennent beaucoup d’ alcool . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_electronics_common": {
+  "desc": "Ces caisses contiennent beaucoup d’ électronique . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_equip_common": {
+  "desc": "Ces caisses contiennent beaucoup d’ équipement . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "collection_reward_cargo_0": {
+  "desc": "Une collection d’objets communs. La collection complète vaut plus que les objets vendus séparément. Se vend à un prix correct.",
+  "links": []
+ },
+ "collection_reward_cargo_10": {
+  "desc": "Une collection d’objets peu communs. La collection complète vaut plus que les objets vendus séparément. Se vend à un bon prix.",
+  "links": []
+ },
+ "cargo_medicine_common": {
+  "desc": "Ces caisses contiennent beaucoup de médicaments . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_ammo_common": {
+  "desc": "Des armes de contrebande. S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_carparts_common": {
+  "desc": "Ces caisses contiennent beaucoup de pièces détachées . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "cargo_alcohol_grade_1": {
+  "desc": "Un emballage abîmé au contenu douteux. Peut être réemballé sur un établi de contrebande .",
+  "links": []
+ },
+ "cargo_jewelry_common": {
+  "desc": "Ces caisses contiennent beaucoup de bijoux . S’ouvrent sur un établi de cargaison .",
+  "links": []
+ },
+ "soft_crystal_1": {
+  "desc": "Une solution concentrée hautement purifiée. Doit être congelée dans un congélateur industriel pour stabiliser sa structure.",
+  "links": []
+ },
+ "hard_crystal_1": {
+  "desc": "A une grande valeur en l’état, mais peut aussi être conditionné sur une paillasse de laboratoire pour la vente au détail.",
+  "links": []
+ },
+ "bush_growing_1": {
+  "desc": "Une plante exotique qui demande du temps et des soins pour développer ses précieuses qualités. Se cultive dans une plantation .",
+  "links": []
+ },
+ "bush_mature_1": {
+  "desc": "Une plante arrivée à maturité, prête à être récoltée, à l’odeur reconnaissable.",
+  "links": []
+ },
+ "cash_bag": {
+  "desc": "Il y a une jolie somme à l’intérieur, mais le sac doit être ouvert sur un établi spécial pour ne pas déclencher la cartouche d’encre.",
+  "links": []
+ },
+ "drugs_bag_0": {
+  "desc": "Un sac rempli de sachets de poudre. Quelqu’un à Looty Bay en donnera une bonne somme.",
+  "links": []
+ },
+ "suitcase": {
+  "desc": "Une valise d’effets personnels. S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "suitcase_2": {
+  "desc": "Une valise d’effets personnels. S’ouvre sur un établi de cargaison .",
+  "links": []
+ },
+ "suitcase_3": {
+  "desc": "Une valise d’effets personnels. S’ouvre sur un établi de cargaison .",
+  "links": []
+ }
+}

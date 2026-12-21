@@ -1,0 +1,212 @@
+[
+ {
+  "page": "Notoriété",
+  "h": "Niveaux et bonus",
+  "rows": [
+   [
+    "Niveau",
+    "Sur les gains du butin",
+    "Sur les gains des cargaisons"
+   ],
+   [
+    "1",
+    "+0%",
+    "+0%"
+   ],
+   [
+    "2",
+    "+10%",
+    "+5%"
+   ],
+   [
+    "3",
+    "+20%",
+    "+10%"
+   ],
+   [
+    "4",
+    "+35%",
+    "+15%"
+   ],
+   [
+    "5",
+    "+50%",
+    "+25%"
+   ]
+  ]
+ },
+ {
+  "page": "Police et prison",
+  "h": "Service de police",
+  "rows": [
+   [
+    "Bonus",
+    "Comment l’obtenir",
+    "Ce qu’il donne",
+    "Durée"
+   ],
+   [
+    "Ordre de reddition",
+    "Ordonner à un criminel de se rendre et de lever les mains [Q]",
+    "+20 % à la récompense d’arrestation",
+    "20 secondes"
+   ],
+   [
+    "Sirène active",
+    "Allumer la sirène de la voiture de service",
+    "+20 % à la récompense des actions légales. La sirène s’entend dans un rayon de 35 m et appelle d’autres policiers en renfort",
+    "20 secondes"
+   ],
+   [
+    "Renfort",
+    "Prendre le service via un appel de renfort",
+    "+25 % au salaire et équipement gratuit",
+    "15 minutes"
+   ]
+  ]
+ },
+ {
+  "page": "Police et prison",
+  "h": "Service de police",
+  "rows": [
+   [
+    "Pour quoi",
+    "Valeur"
+   ],
+   [
+    "Arrêter un criminel",
+    "de 9 000 à 15 000"
+   ],
+   [
+    "Tuer un criminel",
+    "2 000"
+   ],
+   [
+    "Salaire pour avoir tué un criminel",
+    "5 000"
+   ],
+   [
+    "Saisir le butin d’un criminel, base",
+    "4 000"
+   ],
+   [
+    "Saisir le butin d’un véhicule, base",
+    "2 000"
+   ],
+   [
+    "Part de la valeur de l’équipement d’un criminel tué",
+    "4 %"
+   ],
+   [
+    "Plafond du salaire",
+    "1 000 000"
+   ]
+  ]
+ },
+ {
+  "page": "Police et prison",
+  "h": "Prison et autorité",
+  "rows": [
+   [
+    "Limite",
+    "Valeur"
+   ],
+   [
+    "Par jour",
+    "40 ans par 24 heures"
+   ],
+   [
+    "Au total",
+    "1 200 ans"
+   ]
+  ]
+ },
+ {
+  "page": "Police et prison",
+  "h": "Rôles des personnages",
+  "rows": [
+   [
+    "Rôle",
+    "Perd le butin en mourant",
+    "Les objets s’usent",
+    "Inflige des dégâts",
+    "Réapparaît"
+   ],
+   [
+    "Colon",
+    "oui",
+    "oui",
+    "oui",
+    "non"
+   ],
+   [
+    "Citoyen",
+    "non",
+    "non",
+    "non",
+    "oui"
+   ],
+   [
+    "Criminel",
+    "oui",
+    "oui",
+    "oui",
+    "non"
+   ],
+   [
+    "Policier",
+    "oui",
+    "oui",
+    "oui",
+    "oui"
+   ],
+   [
+    "Participant à une bataille de clans",
+    "oui",
+    "oui",
+    "oui",
+    "non"
+   ],
+   [
+    "Prisonnier",
+    "non",
+    "non",
+    "non",
+    "oui"
+   ],
+   [
+    "Personnage au hub",
+    "non",
+    "non",
+    "non",
+    "oui"
+   ]
+  ]
+ },
+ {
+  "page": "Argent et blanchiment",
+  "h": "Trois sortes d’argent",
+  "rows": [
+   [
+    "Argent",
+    "D’où il vient",
+    "Ce que vous risquez"
+   ],
+   [
+    "Argent liquide (sale)",
+    "braquages, vente du butin et des cargaisons",
+    "il peut être perdu et volé"
+   ],
+   [
+    "Argent propre (pièces sur un compte bancaire)",
+    "blanchiment de l’argent liquide",
+    "les autres joueurs ne peuvent pas le voler sur le compte"
+   ],
+   [
+    "BCoin",
+    "acheté à la bourse avec de l’argent propre",
+    "hors de portée des fédéraux lors d’une confiscation"
+   ]
+  ]
+ }
+]

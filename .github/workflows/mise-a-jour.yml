@@ -1,0 +1,97 @@
+# Met à jour le site toutes les heures : serveurs ROB RUN, Fortnite, méta CoD / CS2 / Valorant / LoL / Brawl Stars,
+# puis reconstruit index.html et le publie sur GitHub Pages.
+name: Mise à jour du site
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # toutes les heures, à la minute 17
+  workflow_dispatch:        # bouton « Run workflow » dans l'onglet Actions
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # reprend les données de la dernière fois (si une source ne répond pas, l'ancienne copie reste)
+      - name: Reprendre les données précédentes
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            build/cache/servers.json
+            build/cache/fortnite.json
+            build/cache/fnimg
+            build/cache/jeux_*.json
+          key: donnees-${{ github.run_id }}
+          restore-keys: donnees-
+
+      - name: Serveurs ROB RUN
+        working-directory: build
+        run: python serveurs.py || echo "::warning::serveurs non récupérés, ancienne liste gardée"
+
+      - name: Fortnite
+        working-directory: build
+        run: python fortnite.py || echo "::warning::Fortnite non récupéré, ancienne copie gardée"
+
+      - name: Méta des autres jeux
+        working-directory: build
+        run: python jeux.py || echo "::warning::certains jeux non récupérés, anciennes copies gardées"
+
+      - name: Construire le site
+        working-directory: build
+        run: python build.py
+
+      - name: Garder les données pour la prochaine fois
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            build/cache/servers.json
+            build/cache/fortnite.json
+            build/cache/fnimg
+            build/cache/jeux_*.json
+          key: donnees-${{ github.run_id }}
+
+      # l'historique de la boutique Fortnite est gardé dans le dépôt (petit fichier, change une fois par jour)
+      - name: Enregistrer l'historique de la boutique
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build/cache/fn_shophist.json
+          git diff --cached --quiet || (git commit -m "Historique boutique Fortnite [skip ci]" && git push)
+
+      - name: Préparer la page
+        run: mkdir -p _site && cp index.html _site/index.html && touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publier sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
