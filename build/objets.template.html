@@ -1986,6 +1986,15 @@ html[data-game=wz]:not([data-theme=light]) .xg-hero,html[data-game=wz]:not([data
 @media (max-width:760px){#langBtn b{display:none}#langBtn{padding:0 9px}}
 iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.goog-tooltip,#gte{display:none!important}body{top:0!important;position:static!important}
 .goog-text-highlight{background:none!important;box-shadow:none!important}
+
+#donBtn[hidden]{display:none!important}
+#donBtn{text-decoration:none;border-color:rgba(255,94,135,.45);background:linear-gradient(135deg,rgba(255,94,135,.18),rgba(255,176,58,.12));animation:donPulse 3.2s ease-in-out infinite}
+#donBtn:hover{border-color:#ff5e87;transform:translateY(-1px)}#donBtn b{color:var(--text)}
+@keyframes donPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,94,135,0)}50%{box-shadow:0 0 0 4px rgba(255,94,135,.16)}}
+@media (max-width:760px){#donBtn b{display:none}}@media (max-width:640px){#donBtn{display:none!important}}
+.don-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0 6px;padding:14px 16px;border-radius:16px;border:1px solid rgba(255,94,135,.35);background:linear-gradient(135deg,rgba(255,94,135,.12),rgba(255,176,58,.08))}
+.don-card p{margin:0;flex:1;min-width:200px;font-size:13.5px;color:var(--muted)}.don-card b{color:var(--text)}
+.don-card a{padding:9px 16px;border-radius:12px;background:#ff5e87;color:#fff;font-weight:800;text-decoration:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2000,6 +2009,7 @@ iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.g
     <span class="chip2" id="streakChip" title="Jours de visite d’affilée"><span class="flame">🔥</span><b id="stk">1</b></span>
     <button class="chip2" id="liteBtn" title="Effets visuels"><span>⚡</span><b id="liteLbl">Auto</b></button>
     <button class="chip2" id="sndBtn" title="Sons"><span>🔇</span></button>
+    <a class="chip2" id="donBtn" target="_blank" rel="noopener" hidden title="Soutenir ESC (don libre)"><span>❤️</span><b>Soutenir</b></a>
     <button class="chip2 notranslate" id="langBtn" translate="no" title="English version"></button>
     <button class="chip2" id="accBtn" title="Thème et couleur du site"><span>🎨</span></button>
     <button class="chip2" id="themeBtn" title="Changer de thème (sombre, clair, néon violet, néon bleu)"><span>☀️</span></button>
@@ -6079,6 +6089,18 @@ function codStrat(app){ const g=codG(), L=COD_STRAT[g], P=D.cod[g].perks||{};
   const sc=document.createElement("script"); sc.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
   sc.onerror=()=>showToast("Translation unavailable: use your browser's translate option");
   document.body.append(sc);
+})();
+
+// ---- bouton de dons ----
+const DON_URL="https://ko-fi.com/eschub";  // lien Ko-fi / Tipeee / Buy Me a Coffee
+(function(){
+  if(!DON_URL) return;
+  const b=document.getElementById("donBtn"); if(b){ b.href=DON_URL; b.hidden=false; b.addEventListener("click",()=>{ try{ playSnd("on"); }catch(e){} }); }
+  // petite carte en bas de chaque page d'accueil
+  const card=()=>`<div class="don-card"><p><b>ESC est gratuit et sans pub.</b> Si le site t’aide, tu peux soutenir le projet avec un petit don : ça aide à le faire vivre et à ajouter de nouveaux jeux.</p><a href="${DON_URL}" target="_blank" rel="noopener">❤️ Soutenir ESC</a></div>`;
+  const HOMES=new Set(["home","fnhome","c2_home","vl_home","lo_home","bs_home","mw_home","wz_home"]);
+  const add=()=>{ const t=(location.hash.slice(1)||"home"), app=document.getElementById("app"); if(app&&HOMES.has(t)&&!app.querySelector(".don-card")) app.insertAdjacentHTML("beforeend",card()); };
+  new MutationObserver(add).observe(document.getElementById("app"),{childList:true}); add();
 })();
 
 </script>
