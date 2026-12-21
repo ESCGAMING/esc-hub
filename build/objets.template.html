@@ -2524,10 +2524,7 @@ function renderCalc(app){
         <td class="num"><button class="chip" data-dec="${i.id}">−</button> <b style="display:inline-block;min-width:26px;text-align:center">${n}</b> <button class="chip" data-inc="${i.id}">+</button></td>
         <td class="num">${fmt((priceAt(i,state.lvl)||0)*n)}</td><td><button class="chip" data-del="${i.id}">✕</button></td></tr>`).join("")||`<tr style="cursor:default"><td colspan="5" class="muted" style="padding:20px">Sac vide. Cherche un objet au-dessus pour l’ajouter.</td></tr>`}</tbody></table></div>
     </div>
-    <aside class="side"><h3>Valeur du sac</h3><div class="total bump">${fmt(tot)}</div>
-      <div class="kv"><span>Au niveau 1</span><b>${fmt(tot1)}</b><span>Gain grâce au niveau ${state.lvl}</span><b>+${fmt(tot-tot1)}</b>
-      ${pol?`<span>Si un policier saisit les cargaisons</span><b>${fmt(pol)}</b>`:""}<span>Objets</span><b>${lines.reduce((a,l)=>a+l.n,0)}</b></div>
-      ${lines.length?`<p style="margin-top:12px"><span class="lnk" id="clear">Vider le sac</span></p>`:""}</aside></div>
+    <aside class="side" id="calcSide">${calcSideHtml(lines,tot,tot1,pol)}</aside></div>
     <footer>Les bonus de niveau viennent des prix par niveau de chaque objet. Données compilées depuis robrun.info le ${D.date}.</footer>`;
   const cq=document.getElementById("cq"); cq.oninput=e=>{state.q=e.target.value;render();const n=document.getElementById("cq");n.focus();n.setSelectionRange(n.value.length,n.value.length);};
   document.getElementById("lvl").onchange=e=>{state.lvl=+e.target.value;render();};
@@ -2537,8 +2534,21 @@ function renderCalc(app){
   app.querySelectorAll("[data-dec]").forEach(e=>e.onclick=()=>{if(--bag[e.dataset.dec]<=0)delete bag[e.dataset.dec];saveBag();render();});
   app.querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{delete bag[e.dataset.del];saveBag();render();});
   app.querySelectorAll("[data-go]").forEach(e=>e.onclick=()=>openD(e.dataset.go));
-  const c=document.getElementById("clear"); if(c) c.onclick=()=>{bag={};saveBag();render();};
+  bindCalcSide(app);
 }
+function calcSideHtml(lines,tot,tot1,pol){
+  const qb=qcParse(QCK.v), qOk=QCK.v&&qb>0, qv=qOk?qcAt(qb,state.lvl):0, n=lines.reduce((a,l)=>a+l.n,0);
+  const T=tot+qv, T1=tot1+(qOk?qb:0);
+  return `<h3>Valeur du sac</h3><div class="total bump">${fmt(T)}</div>
+    <div class="kv">${qOk?`<span>Valeur tapée (calcul rapide)</span><b>${fmt(qv)}</b>`:""}${lines.length?`<span>Objets ajoutés (${n})</span><b>${fmt(tot)}</b>`:""}
+    <span>Au niveau 1</span><b>${fmt(T1)}</b><span>Gain grâce au niveau ${state.lvl}</span><b>+${fmt(T-T1)}</b>
+    ${pol?`<span>Si un policier saisit les cargaisons</span><b>${fmt(pol)}</b>`:""}</div>
+    ${lines.length||qOk?`<p style="margin-top:12px"><span class="lnk" id="clear">Vider le sac</span></p>`:""}`; }
+function bindCalcSide(app){ const c=app.querySelector("#clear"); if(c) c.onclick=()=>{ bag={}; saveBag(); QCK.v=""; localStorage.setItem("rr_qcalc",JSON.stringify(QCK)); render(); }; }
+function refreshCalcSide(app){ const sd=app.querySelector("#calcSide"); if(!sd) return;
+  const lines=Object.entries(bag).filter(([id])=>byId[id]).map(([id,n])=>({i:byId[id],n}));
+  const tot=lines.reduce((a,{i,n})=>a+(priceAt(i,state.lvl)||0)*n,0), tot1=lines.reduce((a,{i,n})=>a+(priceAt(i,1)||0)*n,0), pol=lines.reduce((a,{i,n})=>a+(i.police||0)*n,0);
+  sd.innerHTML=calcSideHtml(lines,tot,tot1,pol); bindCalcSide(app); }
 
 // ---- Calcul rapide : valeur du sac tapée directement ----
 const QC_BON=(()=>{ const m=(D.mech||[]).find(x=>/Niveaux et bonus/.test(x.h)); const out={b:[0,0,0,0,0],c:[0,0,0,0,0]};
@@ -2565,7 +2575,7 @@ function qcHtml(){ return `<section class="qcalc"><h2>⚡ Calcul rapide</h2>
   <div class="qc-mix" ${QCK.t==="m"?"":"hidden"}><span>Part de cargaisons : <b id="qcMv">${QCK.mix}%</b></span><input type="range" id="qcM" min="0" max="100" step="5" value="${QCK.mix}"></div>
   <div id="qcOut">${qcOut()}</div>
   <p class="muted qc-note">Bonus du jeu : objets +${QC_BON.b.join("/+")} %, cargaisons +${QC_BON.c.join("/+")} % du niveau 1 au niveau 5 (données robrun.info).</p></section>`; }
-function bindQc(app){ const sv=()=>localStorage.setItem("rr_qcalc",JSON.stringify(QCK)), up=()=>{ const o=app.querySelector("#qcOut"); if(o){ o.innerHTML=qcOut(); bindQcL(app); } };
+function bindQc(app){ const sv=()=>localStorage.setItem("rr_qcalc",JSON.stringify(QCK)), up=()=>{ const o=app.querySelector("#qcOut"); if(o){ o.innerHTML=qcOut(); bindQcL(app); } refreshCalcSide(app); };
   const v=app.querySelector("#qcV"); if(!v) return;
   v.oninput=()=>{ QCK.v=v.value; sv(); up(); };
   app.querySelector("#qcT").onchange=e=>{ QCK.t=e.target.value; sv(); app.querySelector(".qc-mix").hidden=QCK.t!=="m"; up(); };
