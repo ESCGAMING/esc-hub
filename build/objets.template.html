@@ -2020,6 +2020,42 @@ iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.g
 .qc-lv small{font-size:11px;color:var(--muted)}.qc-lv b{font-size:13.5px}.qc-lv em{font-style:normal;font-size:11px;color:var(--accent);font-weight:800}
 .qc-err{color:#ff6b6b;font-weight:700;margin:12px 0 0}.qc-empty{margin:12px 0 0}.qc-note{font-size:11.5px;margin:10px 0 0}
 @media (max-width:640px){.qc-in{grid-template-columns:1fr}.qc-lv{grid-template-columns:repeat(3,1fr)}.qc-res b{font-size:28px}}
+
+/* ===== Trocs de Lenny ===== */
+.tr-where{display:grid;gap:4px;padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);margin:0 0 14px;font-size:14px}
+.tr-where p{margin:0}
+.tr-own{padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);margin-bottom:14px}
+.tr-own-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tr-own-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:8px}
+.tr-own-g label{display:flex;align-items:center;gap:9px;min-width:0;padding:7px 9px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.tr-own-g label>span{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.2}
+.tr-own-g small,.tr-i small,.tr-o small{display:block;font-size:11.5px;font-weight:700}
+.tr-own-g input{width:64px;flex:none;background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;font-weight:700;text-align:right;padding:7px 9px;border-radius:9px}
+.tr-own-g input[data-tr="cash_1"]{width:98px}
+.tr-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:14px}
+.tr-c{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border-radius:18px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--rc)}
+.tr-c.ok{box-shadow:0 0 0 2px #2fbf71}
+.tr-x{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,150px);gap:10px;align-items:center}
+.tr-in{display:grid;gap:7px;min-width:0}
+.tr-i{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:9px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:6px 9px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.tr-i img,.tr-i .rdot{width:46px;height:38px;object-fit:contain}
+.tr-i b,.tr-o b{font-size:13.5px;line-height:1.2}
+.tr-i em{font-style:normal;font-weight:800;font-size:14px;text-align:right;white-space:nowrap}
+.tr-i em small{font-weight:700;color:var(--muted)}
+.tr-i.has em small{color:#2fbf71}
+.tr-ar{font-size:22px;font-weight:800;text-align:center;color:var(--muted)}
+.tr-o{display:grid;justify-items:center;gap:5px;text-align:center;font:inherit;color:inherit;cursor:pointer;padding:12px 8px;border-radius:14px;background:var(--panel2);border:2px solid var(--rc);min-width:0}
+.tr-o img{width:100%;height:78px;object-fit:contain}
+.tr-i:hover,.tr-o:hover{filter:brightness(1.12)}
+.tr-f{display:grid;gap:5px;font-size:13px;margin:0}
+.tr-f>div{display:flex;justify-content:space-between;gap:12px}
+.tr-f>div>span:first-child{color:var(--muted);flex:none}
+.tr-f>div>span:last-child{text-align:right;font-weight:700;min-width:0}
+.tr-s{margin-top:auto;padding:8px 12px;border-radius:11px;font-size:13px;font-weight:700;background:var(--panel2)}
+.tr-c.ok .tr-s{background:#2fbf7126}
+.tr-c details{font-size:13px}.tr-c summary{cursor:pointer;font-weight:700}
+.tr-c details p{margin:6px 0 0}
+@media(max-width:520px){.tr-x{grid-template-columns:1fr}.tr-ar{transform:rotate(90deg);line-height:1;width:26px;justify-self:center}.tr-o img{height:70px}}
 </style>
 </head>
 <body>
@@ -2098,7 +2134,7 @@ let state = { tab:"home", q:"", group:"", rarity:new Set(), type:"", sort:"value
 const valAt = i => (state.lvl>1 && i.valueLevels[state.lvl-1]!=null) ? i.valueLevels[state.lvl-1] : i.value;
 
 const TABS = [
-  ["home","Accueil"],["quiz","🎯 Défi du jour"],["all","Tous les objets"],["cargo","Cargaisons"],["keys","Clés"],["weapons","Armes"],["vehicles","Véhicules"],["valuables","Objets de valeur"],["map","🧭 Carte"],["spots","🗺️ Où voler"],["heist","🎯 Préparer un casse"],["live","🎮 Mode en jeu"],["collections","🧩 Collections"],["compare","⚖️ Comparer"],["gains","💰 Mes gains"],["news","🆕 Quoi de neuf"],["base","Base"],["shops","Magasins"],["lenny","Arbre de Lenny"],["calc","Calculateur"],["infos","Infos"],["pack","🎒 Sac"],["rank","🏆 Classements"],["succes","🏅 Succès"],["potes","🤝 Entre potes"],["niveaux","📈 Niveaux"],["soiree","🌙 Soirée"],["equipe","👥 Équipe"],["bilan","🎬 Carrière"],["prix","📉 Historique des prix"],["serveurs","🖥️ Serveurs"],["fnhome","Fortnite"],["fnshop","Boutique"],["fnwish","Souhaits"],["fnlocker","Casier"],["fnnew","Nouveautés"],["fnmap","Carte"],["fndrop","Atterrissage"],["fnnews","Actus"],["c2_home","Counter-Strike 2"],["c2_skins","Skins CS2"],["c2_cases","Caisses CS2"],["c2_open","Ouverture de caisse"],["c2_maps","Maps CS2"],["c2_quiz","Quiz des callouts CS2"],["vl_home","Valorant"],["vl_maps","Maps Valorant"],["vl_pick","Quel agent choisir ?"],["vl_agents","Agents Valorant"],["vl_weapons","Armes Valorant"],["vl_quiz","Quiz des callouts Valorant"],["lo_home","League of Legends"],["lo_champs","Champions LoL"],["lo_items","Objets LoL"],["lo_random","Champion au hasard"],["bs_home","Brawl Stars"],["bs_brawlers","Brawlers"],["bs_modes","Modes et maps Brawl Stars"],["bs_random","Brawler au hasard"],["lo_strat","Stratégie LoL"],["mw_home","Modern Warfare 4"],["mw_meta","Armes méta MW4"],["mw_maps","Maps MW4"],["mw_strat","Stratégies MW4"],["wz_home","Warzone"],["wz_meta","Armes méta Warzone"],["wz_maps","Maps Warzone"],["wz_strat","Stratégies Warzone"],["fnloot","Armes et butin"],["fncmp","Comparer les armes"],["fnboss","Boss et PNJ"],["fnplaces","Lieux"],["fnsets","Ensembles"],["fntrack","Compteur de partie"],["conseil","🧠 Conseiller Lenny"]
+  ["home","Accueil"],["quiz","🎯 Défi du jour"],["all","Tous les objets"],["cargo","Cargaisons"],["keys","Clés"],["weapons","Armes"],["vehicles","Véhicules"],["valuables","Objets de valeur"],["map","🧭 Carte"],["spots","🗺️ Où voler"],["heist","🎯 Préparer un casse"],["live","🎮 Mode en jeu"],["collections","🧩 Collections"],["compare","⚖️ Comparer"],["gains","💰 Mes gains"],["news","🆕 Quoi de neuf"],["base","Base"],["shops","Magasins"],["lenny","Arbre de Lenny"],["troc","🔄 Trocs de Lenny"],["calc","Calculateur"],["infos","Infos"],["pack","🎒 Sac"],["rank","🏆 Classements"],["succes","🏅 Succès"],["potes","🤝 Entre potes"],["niveaux","📈 Niveaux"],["soiree","🌙 Soirée"],["equipe","👥 Équipe"],["bilan","🎬 Carrière"],["prix","📉 Historique des prix"],["serveurs","🖥️ Serveurs"],["fnhome","Fortnite"],["fnshop","Boutique"],["fnwish","Souhaits"],["fnlocker","Casier"],["fnnew","Nouveautés"],["fnmap","Carte"],["fndrop","Atterrissage"],["fnnews","Actus"],["c2_home","Counter-Strike 2"],["c2_skins","Skins CS2"],["c2_cases","Caisses CS2"],["c2_open","Ouverture de caisse"],["c2_maps","Maps CS2"],["c2_quiz","Quiz des callouts CS2"],["vl_home","Valorant"],["vl_maps","Maps Valorant"],["vl_pick","Quel agent choisir ?"],["vl_agents","Agents Valorant"],["vl_weapons","Armes Valorant"],["vl_quiz","Quiz des callouts Valorant"],["lo_home","League of Legends"],["lo_champs","Champions LoL"],["lo_items","Objets LoL"],["lo_random","Champion au hasard"],["bs_home","Brawl Stars"],["bs_brawlers","Brawlers"],["bs_modes","Modes et maps Brawl Stars"],["bs_random","Brawler au hasard"],["lo_strat","Stratégie LoL"],["mw_home","Modern Warfare 4"],["mw_meta","Armes méta MW4"],["mw_maps","Maps MW4"],["mw_strat","Stratégies MW4"],["wz_home","Warzone"],["wz_meta","Armes méta Warzone"],["wz_maps","Maps Warzone"],["wz_strat","Stratégies Warzone"],["fnloot","Armes et butin"],["fncmp","Comparer les armes"],["fnboss","Boss et PNJ"],["fnplaces","Lieux"],["fnsets","Ensembles"],["fntrack","Compteur de partie"],["conseil","🧠 Conseiller Lenny"]
 ];
 document.getElementById("tabs").innerHTML = TABS.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join("");
 function setTab(t){ state={...state,tab:t,favOnly:false,q:"",group:"",type:"",rarity:new Set(),spot:"",maxC:0,pmin:0,pmax:0,sort:t==="keys"?"name":"value",dir:t==="keys"?1:-1}; closeD(); history.replaceState(null,"","#"+t); render(); window.scrollTo(0,0); }
@@ -2167,6 +2203,7 @@ function render(){
   if(state.tab==="quiz") return renderQuiz(app);
   if(state.tab==="shops") return renderShops(app);
   if(state.tab==="lenny") return renderLenny(app);
+  if(state.tab==="troc") return renderTroc(app);
   if(state.tab==="infos") return renderInfos(app);
   if(state.tab==="calc") return renderCalc(app);
   if(state.tab==="spots") return renderSpots(app);
@@ -4214,6 +4251,7 @@ function renderHome(app){
     ["valuables","Objets de valeur",g("Objets de valeur"),"objets","Le butin qui rapporte","ring_7","#b388ff",0],
     ["spots","Où voler",SPOTS.length,"lieux","Ce qu’on trouve dans chaque bâtiment et ce que ça vaut","gold_bar_1","#f72585",1],
     ["lenny","Arbre de Lenny",LT.nodes.length,"déblocages","Planifie tes recherches et leur coût total","romanov_r8","#06d6a0",1],
+    ["troc","Trocs de Lenny",(D.troc||[]).length,"échanges","Ce qu’il faut donner et ce que tu reçois","drill_1","#ffb547",1],
     ["calc","Calculateur de butin",null,"","Combien vaut ton sac à ton niveau criminel","bank_cash_bag","#ffb547",1],
     ["base","Base & équipement",g("Base et parcelle")+g("Équipement"),"objets","Établis, défenses, gilets","vest5_m1","#90be6d",0],
     ["shops","Magasins",D.shops.length,"magasins","Où acheter et à quel prix","cash_1","#43aa8b",0],
@@ -4418,7 +4456,7 @@ try{ render(); }catch(e){ setTimeout(render,0); }
   const G=[
     {k:"db",ic:"📚",l:"Objets",t:[["all","📋","Tous les objets","Les "+D.items.length+" objets du jeu"],["cargo","🚚","Cargaisons","Prix contrebandier, ouvrir ou vendre"],["keys","🔑","Clés","Ce que chaque clé ouvre"],["weapons","🔫","Armes","Armes et munitions"],["vehicles","🚗","Véhicules","Voitures, hélico, améliorations"],["valuables","💎","Objets de valeur","Tout ce qui se revend"],["base","🏠","Base","Parcelle, mobilier, équipement"],["shops","🏪","Magasins","Ce qu’on peut acheter"]]},
     {k:"heist",ic:"🎯",l:"Casses",t:[["map","🧭","Carte","Les bâtiments sur le plan de la ville"],["spots","🗺️","Où voler","Classement des bâtiments"],["heist","🎯","Préparer un casse","Clés, butin, véhicule"],["live","🎮","Mode en jeu","Compteur et chrono pendant la partie"],["compare","⚖️","Comparer","Armes et véhicules côte à côte"],["rank","🏆","Classements","Les meilleurs objets, cargaisons et casses"],["soiree","🌙","Planificateur de soirée","Quels casses enchaîner ce soir"],["equipe","👥","Mode équipe","Plan à plusieurs et partage des gains"]]},
-    {k:"me",ic:"📈",l:"Progression",t:[["gains","💰","Mes gains","Journal, graphique, objectif"],["lenny","🌳","Arbre de Lenny","Ce que tu as débloqué"],["collections","🧩","Collections","Les 34 sets à compléter"],["quiz","🎯","Défi du jour","Devine le prix"],["succes","🏅","Succès","Badges à débloquer"],["potes","🤝","Entre potes","Classement avec tes amis"],["bilan","🎬","Ma carrière","Ton bilan animé"],["conseil","🧠","Conseiller Lenny","Quoi débloquer en premier"]]},
+    {k:"me",ic:"📈",l:"Progression",t:[["gains","💰","Mes gains","Journal, graphique, objectif"],["lenny","🌳","Arbre de Lenny","Ce que tu as débloqué"],["troc","🔄","Trocs de Lenny","Tous les échanges possibles"],["collections","🧩","Collections","Les 34 sets à compléter"],["quiz","🎯","Défi du jour","Devine le prix"],["succes","🏅","Succès","Badges à débloquer"],["potes","🤝","Entre potes","Classement avec tes amis"],["bilan","🎬","Ma carrière","Ton bilan animé"],["conseil","🧠","Conseiller Lenny","Quoi débloquer en premier"]]},
     {k:"tools",ic:"🧰",l:"Outils",t:[["pack","🎒","Planificateur de sac","Place ton butin case par case"],["calc","🧮","Calculateur","Valeur de ton sac"],["niveaux","📈","Niveaux criminels","Ce que chaque niveau te rapporte"],["news","🆕","Quoi de neuf","Prix changés à la dernière mise à jour"],["infos","ℹ️","Infos","Mécaniques du jeu"],["prix","📉","Historique des prix","Évolution entre mises à jour"],["serveurs","🖥️","Serveurs et wipes","Ton serveur et le prochain wipe"]]}
   ];
   window.NAVG=G;
@@ -4834,6 +4872,60 @@ function renderConseil(app){
   app.querySelectorAll("[data-cplan]").forEach(e=>e.onclick=()=>{ const n=LT.by[e.dataset.cplan]; lenny.plan=lenny.plan||new Set(LS.get("rr_plan",[])); LT.chain(n.id).filter(x=>!lenny.own.has(x.id)).forEach(x=>lenny.plan.add(x.id)); localStorage.setItem("rr_plan",JSON.stringify([...lenny.plan])); e.textContent="✓ Dans le plan"; showToast("🌳 Ajouté au plan Lenny"); });
   app.querySelectorAll("[data-ctree]").forEach(e=>e.onclick=()=>{ lenny.sel=e.dataset.ctree; setTab("lenny"); });
   bindKeysChips(app,re); bindCommon(app);
+}
+
+// ================= Trocs de Lenny =================
+var TRK=(()=>{ try{ return JSON.parse(localStorage.getItem("rr_troc"))||{}; }catch(e){ return {}; } })();
+var trOnly=false;
+var trRar=i=>i.rarity?`<small style="color:${RCOL[i.rarity]||"inherit"}">${esc(i.rarity)}</small>`:"";
+var trQ=(id,n)=>id==="cash_1"?fmt(n):"× "+n;
+var trRow=(i,h,p)=>{ for(const s of i.secs) if(h.test(s.h)) for(const r of s.rows) if(r.parts[0]===p) return r.parts[1]; return null; };
+function trOut(r){ // combien de fois l'échange est possible avec ce qu'on a
+  return Math.min(...r.in.map(x=>Math.floor((TRK[x.id]||0)/x.n))); }
+function trCard(r){
+  const o=byId[r.out], n=trOut(r), miss=r.in.filter(x=>(TRK[x.id]||0)<x.n);
+  const uses=opens(o).flatMap(s=>s.rows.map(x=>x.parts.map(esc).join(" · ")));
+  const goods=r.in.filter(x=>x.id!=="cash_1"), cash=r.in.filter(x=>x.id==="cash_1").reduce((a,x)=>a+x.n,0);
+  const sell=goods.reduce((a,x)=>a+(valAt(byId[x.id])||0)*x.n,0);
+  const lvb=trRow(o,/^Achat$/,"Ordinateur de commerce");
+  const fill=goods.map(x=>{ const i=byId[x.id], how=trRow(i,/^Remplissage/,"Se remplit avec"); if(!how) return "";
+    return `<p><b>${esc(i.name)}</b> : ${esc(how)} ${esc(trRow(i,/^Remplissage/,"Points à réunir")||"?")} points à réunir. Version vide : ${esc(trRow(i,/^Remplissage/,"Prix d’achat")||"?")} chez Lenny, niveau ${esc(trRow(i,/^Remplissage/,"Niveau du marchand")||"?")}.</p>`; }).join("");
+  return `<article class="tr-c ${n>0?"ok":""}" style="--rc:${RCOL[o.rarity]||"var(--line)"}">
+    <div class="tr-x"><div class="tr-in">${r.in.map(x=>{ const i=byId[x.id], h=TRK[x.id]||0;
+      return `<button class="tr-i ${h>=x.n?"has":""}" data-go="${x.id}">${imgOf(i)?`<img src="${imgOf(i)}" alt="" loading="lazy" decoding="async">`:th(i)}<span><b>${esc(i.name)}</b>${x.id==="cash_1"?"":trRar(i)}</span><em>${trQ(x.id,x.n)}${h?`<small>tu as ${x.id==="cash_1"?fmt(h):h}</small>`:""}</em></button>`; }).join("")}</div>
+      <div class="tr-ar" aria-label="donne">→</div>
+      <button class="tr-o" data-go="${o.id}">${imgOf(o)?`<img src="${imgOf(o)}" alt="">`:""}<span><b>${esc(o.name)}</b>${trRar(o)}</span></button></div>
+    <div class="tr-f">
+      ${uses.length?`<div><span>Ouvre</span><span>${uses.join("<br>")}</span></div>`:""}
+      ${o.id==="evict_plot_1"?`<div><span>À savoir</span><span>De retour au troc depuis le 18 décembre 2026</span></div>`:""}
+      <div><span>Ingrédients si tu les vendais${state.lvl>1?` (niv. ${state.lvl})`:""}</span><span>${fmt(sell)}</span></div>
+      ${cash?`<div><span>Argent à payer</span><span>${fmt(cash)}</span></div>`:""}
+      <div><span>Revente de l’objet reçu</span><span>${fmt(valAt(o))}</span></div>
+      ${o.buy?`<div><span>Achat direct</span><span>${fmt(o.buy)}${lvb?` · ordinateur, ${esc(lvb)}`:""}</span></div>`:""}
+    </div>
+    ${fill?`<details><summary>Comment remplir ${goods.length>1?"les objets demandés":"l’objet demandé"}</summary>${fill}</details>`:""}
+    <div class="tr-s">${n>0?`✅ Tu peux le faire${n>1?` ${n} fois`:""}`:"Il te manque : "+miss.map(x=>{ const d=x.n-(TRK[x.id]||0); return x.id==="cash_1"?fmt(d):`${d} × ${esc(byId[x.id].name)}${byId[x.id].rarity?` (${esc(byId[x.id].rarity.toLowerCase())})`:""}`; }).join(", ")}</div></article>`;
+}
+function renderTroc(app){
+  const R=(D.troc||[]).filter(r=>byId[r.out]&&r.in.every(x=>byId[x.id]));
+  const ids=[...new Set(R.flatMap(r=>r.in.map(x=>x.id)))].sort((a,b)=>(a==="cash_1")-(b==="cash_1"));
+  app.innerHTML=`<h1>🔄 Trocs de Lenny</h1>
+  <p class="lead">Les ${R.length} échanges possibles : ce que tu donnes et ce que tu reçois. Clique sur un objet pour ouvrir sa fiche.</p>
+  <div class="tr-where"><p><b>📍 Où faire les échanges</b></p><p>À la porte suspecte du motel de Lenny (icône « Secret Door » sur la carte du jeu). Entre par le saloon, passe le bar, puis prends le couloir du fond jusqu’à la porte en métal « Keep out » et choisis « Barter ».</p>
+    <p class="muted">Caméra, clé USB, tablette et clés de coffres : il faut la version remplie, pas la version vide.</p></div>
+  <div class="tr-own"><div class="tr-own-h"><b>🎒 Ce que j’ai</b><button class="act ghost" id="trClr">Tout remettre à zéro</button></div>
+    <div class="tr-own-g">${ids.map(id=>{ const i=byId[id], c=id==="cash_1"; return `<label>${th(i)}<span>${esc(i.name)}${c?"":trRar(i)}</span><input data-tr="${id}" type="text" inputmode="${c?"text":"numeric"}" placeholder="0" aria-label="${esc(i.name)} ${esc(i.rarity||"")}" value="${TRK[id]?(c?TRK[id].toLocaleString("fr-FR"):TRK[id]):""}"></label>`; }).join("")}</div></div>
+  <div class="so-form"><label>Niveau criminel${lvlSel("lvl")}</label><label class="so-ck"><input type="checkbox" id="trOnly" ${trOnly?"checked":""}> Seulement ceux que je peux faire</label></div>
+  <div class="tr-l" id="trL"></div>
+  <p class="muted" style="font-size:12.5px;margin-top:14px">Recettes : <a class="lnk" href="https://robrun.info/fr/mechanics/barter/" target="_blank" rel="noopener">robrun.info</a>. Emplacement : <a class="lnk" href="https://xboxplay.games/rob-run/rob-run-barter-door-lennys-location-all-trades-77373" target="_blank" rel="noopener">xboxplay.games</a>. Les quantités peuvent changer avec une mise à jour du jeu. À vérifier en jeu : <a class="lnk" href="https://gamerblurb.com/articles/rob-run-barters-all-barter-items-and-requirements" target="_blank" rel="noopener">un seul guide</a> cite aussi 5 insignes de lieutenant contre 1 insigne de capitaine.</p>`;
+  const L=app.querySelector("#trL");
+  const draw=()=>{ const S=trOnly?R.filter(r=>trOut(r)>0):R; L.innerHTML=S.length?S.map(trCard).join(""):`<p class="muted">Aucun échange possible avec ce que tu as noté.</p>`; bindCommon(L); };
+  const save=()=>localStorage.setItem("rr_troc",JSON.stringify(TRK));
+  app.querySelectorAll("[data-tr]").forEach(e=>e.oninput=()=>{ const v=e.dataset.tr==="cash_1"?qcParse(e.value):parseInt(e.value.replace(/\D/g,""),10); if(v>0) TRK[e.dataset.tr]=Math.floor(v); else delete TRK[e.dataset.tr]; save(); draw(); });
+  app.querySelector("#trClr").onclick=()=>{ TRK={}; save(); app.querySelectorAll("[data-tr]").forEach(e=>e.value=""); draw(); };
+  app.querySelector("#trOnly").onchange=e=>{ trOnly=e.target.checked; draw(); };
+  app.querySelector("#lvl").onchange=e=>{ state.lvl=+e.target.value; draw(); };
+  draw();
 }
 
 // ================= Serveurs et wipes =================

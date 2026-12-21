@@ -131,6 +131,18 @@ if os.path.exists(_cm):
 _sf = os.path.join(B, "cache", "servers.json")
 if os.path.exists(_sf):
     d["srv"] = json.load(open(_sf, encoding="utf-8"))
+# ---- trocs de Lenny : page barter si elle est en cache (PC), sinon dernier troc.json (GitHub) ----
+_tj, _th = os.path.join(B, "troc.json"), os.path.join(B, "cache", "mech", "barter.html")
+if os.path.exists(_th):
+    _h, _tr = open(_th, encoding="utf-8").read(), []
+    for _r in re.split(r'<div class="recipe"', _h)[1:]:
+        _i, _o = _r.split('class="recipe-out"', 1)
+        _in = [{"id": x, "n": _num(q)} for x, q in re.findall(r'href="/fr/items/([^/"]+)/".*?<b[^>]*>([^<]+)</b>', _i, re.S)]
+        _tr.append({"in": _in, "out": re.search(r'href="/fr/items/([^/"]+)/"', _o).group(1)})
+    if _tr:
+        json.dump(_tr, open(_tj, "w", encoding="utf-8"))
+if os.path.exists(_tj):
+    d["troc"] = json.load(open(_tj, encoding="utf-8"))
 d["cdesc"] = {k: v["desc"] for k, v in json.load(open(os.path.join(B, "cargo_desc.json"), encoding="utf-8")).items()}
 
 js = "window.RR_DATA=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";"
