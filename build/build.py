@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd"):
+for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -154,7 +154,7 @@ try:
 except Exception as _x: print("noms anglais :", _x)
 # Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
-_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd") if d.get(k)}
+_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}

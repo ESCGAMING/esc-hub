@@ -399,7 +399,7 @@ def helldivers():
     return {"t": t, "p": [pc(p) for p in pl], "ca": [c["planet"]["index"] for c in ca], "w": {k: sw[k] for k in ("terminidKills", "automatonKills", "illuminateKills", "missionsWon", "deaths", "friendlies")}, "o": [{"b": a.get("briefing") or a.get("description") or a.get("title") or "", "e": ms(a["expiration"]) if a.get("expiration") else 0, "r": sum(x.get("amount") or 0 for x in (a.get("rewards") or [a.get("reward")]) if x)} for a in od], "n": N, "s": L}
 
 # ---------------- Dead by Daylight (API publique dbd.tricky.lol, images Zawgalicious/DBDImages) ----------------
-CACHE_DD = C
+CACHE_DD = C_DOS = C
 def dbd():
     A = "https://dbd.tricky.lol/api/"; R = "Zawgalicious/DBDImages"
     q = ["characters?locale=fr", "characters", "perks?locale=fr", "perks", "addons?locale=fr", "addons", "items?locale=fr", "items", "offerings?locale=fr", "offerings", "shrine", "versions"]
@@ -424,12 +424,14 @@ def dbd():
     BES = {}
     # termes officiels relevés dans les textes français du jeu
     KW = {"haste": "Rapidité", "exhausted": "Épuisement", "broken": "Brisé", "exposed": "À découvert", "undetectable": "Indétectable", "oblivious": "Inconscient", "endurance": "Endurance", "hindered": "Entrave", "blindness": "Aveuglement", "elusive": "Insaisissable", "hemorrhage": "Hémorragie", "mangled": "Estropiement", "deepwound": "Blessure profonde"}
-    def tx(x):
+    KWE = {"deepwound": "Deep Wound"}
+    def tx(x, en=0):
         t = x.get("description") or ""; tu = x.get("tunables") or {}
         def tun(m):
             v = tu.get(m[1].split(".")[-1].lower()) if isinstance(tu, dict) else None
             return "?" if v is None else "/".join(str(round(y, 2)).rstrip("0").rstrip(".").replace(".", ",") if isinstance(y, float) else str(y) for y in (v if isinstance(v, list) else [v]))
-        t = re.sub(r"\{Tunable\.([^}]+)\}", tun, t); t = re.sub(r"\{Keyword\.(\w+)\}", lambda m: "<b>" + KW.get(m[1].lower(), m[1]) + "</b>", t); t = re.sub(r"\{Input\.UseItem\}", "le bouton d’objet", t); t = re.sub(r"\{[^}]*\}", "le bouton de capacité", t)
+        t = re.sub(r"\{Tunable\.([^}]+)\}", tun, t); t = re.sub(r"\{Keyword\.(\w+)\}", lambda m: "<b>" + (KWE.get(m[1].lower(), m[1].capitalize()) if en else KW.get(m[1].lower(), m[1])) + "</b>", t); t = re.sub(r"\{Input\.UseItem\}", "the item button" if en else "le bouton d’objet", t); t = re.sub(r"\{[^}]*\}", "the ability button" if en else "le bouton de capacité", t)
+        if en: t = re.sub(r"(?<=\d),(?=\d)", ".", t)
         t = re.sub(r"<(/?)i>", "", t); t = re.sub(r"<(?!/?(?:b|br|ul|li)>)[^>]*>", "", t); t = re.sub(r"(?:<br>\s*){3,}", "<br><br>", t)
         return re.sub(r"([.!?])(?=[A-ZÀÉÈÊ])", r"\1 ", t).strip().removeprefix("<br>")
     bon = lambda x: x.get("name") and "@#" not in x["name"]; ra = lambda x: x.get("rarity") if x.get("rarity") in ("common", "uncommon", "rare", "veryrare", "visceral") else "none"
@@ -466,6 +468,11 @@ def dbd():
     IM = {p: u for p, u in {**IM, **neuf}.items() if p in BES}
     if neuf: json.dump(IM, open(cf_, "w", encoding="utf-8"))
     for x in P + C + IT + OF + [a for c in C for a in c.get("a", [])]: x["i"] = IM.get(x["i"], "") if not x["i"].startswith("data:") else x["i"]
+    # vrais textes anglais du jeu, dans un fichier à part lu seulement en anglais
+    DE = {k: tx(x, 1) for D in (pe, ae, je) for k, x in D.items() if x.get("description")}; DE.update({"o_" + k: tx(x, 1) for k, x in oe.items()})
+    gard = {x["id"] for x in P + IT + OF} | {a["id"] for c in C for a in c.get("a", [])}
+    EN = {"d": {k: v for k, v in DE.items() if k in gard}, "b": {k: re.sub(r"<[^>]+>", "", (x["bio"] or "").split("<br>")[0])[:220] for k, x in ce.items()}, "w": {k: re.sub(r"^<b>POWER[^<]*</b>(<br>)*", "", DE.get(x["item"], "")) for k, x in ce.items() if x["role"] == "killer"}}
+    json.dump(EN, open(os.path.join(C_DOS, "jeux_dden.json"), "w", encoding="utf-8"), ensure_ascii=False)
     if "-v" in sys.argv: print("approchées", flou, "sans image", [x["en"] for x in P + C if not x["i"]], len([1 for c in C for a in c.get("a", []) if not a["i"]]))
     return {"v": ve["perks"]["version"], "sh": {"e": sh["end"] * 1000, "p": [p["id"] for p in sh["perks"]]}, "p": P, "c": C, "it": IT, "of": OF}
 
