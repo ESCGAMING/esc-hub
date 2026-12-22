@@ -1119,6 +1119,7 @@ def poe2():
         w = x["requirement_weights"]; o = {"id": k.split("/")[-1], "co": x["color"], "ic": re.sub(r"^.*/$", "", art(x["icon_dds_file"])), "w": [w["strength"], w["dexterity"], w["intelligence"]], "ty": [ctn.index(c) for c in x.get("crafting_types") or []], "cl": x["crafting_level"], "tg": [t for t in x["tags"] if t not in ("strength", "dexterity", "intelligence", "grants_active_skill", "support")]}
         if x["gem_type"] == "support":
             if mal(x.get("support_text")) or "DNT" in x["support_text"]: continue
+            if x.get("is_lineage") or not o["ic"]: o["ic"] = art(((en["base_items"].get(k) or {}).get("visual_identity") or {}).get("dds_file")) or o["ic"]  # image de la gemme elle-même
             o["li"] = 1 if x.get("is_lineage") else 0; o["mc"] = (s.get("static") or {}).get("cost_multiplier") or 100; o["rs"] = sum((q["static"].get("reservation_multiplier") or 0) for q in s["stat_sets"][:1])
             for l, d, _ in LG:
                 q = d["skills"][x["grants_skills"][0]]; li = [t for z in q["stat_sets"] for t in (z["static"].get("stat_text") or {}).values()]
@@ -1350,7 +1351,139 @@ def poe2_prix():
     print(f"  poe2 : {len(X)} monnaies, {len(U)} uniques, {tra}/{tot} effets non traduits")
     return {"lg": lg["name"], "p": co["primary"], "ra": co["rates"], "x": X, "u": U, "k": PE_X, "ks": PE_S}
 
-SRC = {"pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---- Dota 2 : textes et valeurs officiels (dota2.com), statistiques (OpenDota) ----
+DT = "https://www.dota2.com/datafeed/"
+def dt_txt(s, V, amel=0):
+    """remplace %clé% et {s:clé} par les vraies valeurs ; None si une clé manque"""
+    s = re.sub(r"<br\s*/?>", "\n", s or ""); s = re.sub(r"<h1>(.*?)</h1>", r"⟦\1⟧\n", s, flags=re.S); s = re.sub(r"<[^>]+>", "", s); mal = []
+    def g(m):
+        k = m[1].lower(); v = V.get(k)
+        if v is None and k.startswith("bonus_"): v = V.get(k[6:])
+        if v is None: mal.append(k); return "…"
+        if v == "0" and amel: return "…"  # valeur absente des données officielles
+        return v
+    s = re.sub(r"%([A-Za-z_]\w*)%", g, s); s = re.sub(r"\{s:(\w+)\}", g, s).replace("%%", "%")
+    return re.sub(r"[ \t]*\n[ \t\n]*", "\n", s.replace("\\n", "\n")).strip(), len(mal)
+
+def dt_val(L):
+    L = [round(x, 2) for x in L or []]; L = [int(x) if x == int(x) else x for x in L]
+    return L[:1] if len(set(L)) == 1 else L
+
+def dt_bon(nom, z):
+    """bonus affichés par l'objet (+$str, +$armor…), avec le niveau des objets améliorables"""
+    n = int(nom[-1]) - 1 if nom[-1].isdigit() else 0; b = {}
+    for s in z["special_values"]:
+        m = re.fullmatch(r"\+\$(\w+)", s["heading_loc"]); v = s["values_float"]
+        if m and v: b[m[1]] = round(b.get(m[1], 0) + v[min(n, len(v) - 1)], 2)
+    return b
+
+def dt_ab(a, bon, up=""):  # up : "values_scepter" ou "values_shard", valeurs avec l'amélioration
+    V = {s["name"].lower(): " / ".join(str(x).replace("-", "") if 0 else str(x) for x in dt_val((s.get(up) if up and any(s.get(up) or []) else None) or s["values_float"])) for s in a["special_values"]}
+    for k, f in (("abilitycooldown", "cooldowns"), ("abilitymanacost", "mana_costs"), ("abilitycastrange", "cast_ranges"), ("abilityduration", "durations"), ("abilitydamage", "damages"), ("abilitychanneltime", "channel_times")):
+        if a.get(f): V.setdefault(k, " / ".join(str(x) for x in dt_val(a[f])))
+    for k, v in bon.items(): V.setdefault(k, v)
+    return V
+
+def dota():
+    P = [p for p in js(DT + "patchnoteslist?language=french")["patches"]]; pa = P[-1]["patch_number"]; o = ancien("dt")
+    if o.get("v") == pa and o.get("t0", 0) > time.time() - 7 * 86400 and os.path.exists(os.path.join(C, "jeux_dten.json")): return o
+    LG = (("fr", "french"), ("en", "english")); T = {}; R = {}
+    def d(u, l):
+        for i in range(4):
+            try: return js(DT + u + ("&" if "?" in u else "?") + "language=" + l)
+            except Exception:
+                if i == 3: raise
+                time.sleep(2 + 3 * i)
+    H = {l: d("herolist", n)["result"]["data"]["heroes"] for l, n in LG}; IL = {l: d("itemlist", n)["result"]["data"]["itemabilities"] for l, n in LG}
+    base = [i for i in IL["en"] if i["name"].startswith("item_") and not i["name"].startswith("item_recipe_") and i["name_loc"]]
+    with ThreadPoolExecutor(5) as ex:
+        for l, n in LG:
+            R[l] = {h["id"]: h for h in ex.map(lambda i: d(f"herodata?hero_id={i}", n)["result"]["data"]["heroes"][0], [h["id"] for h in H["en"]])}
+            R["i" + l] = {i["id"]: i for i in ex.map(lambda i: d(f"itemdata?item_id={i}", n)["result"]["data"]["items"][0], [i["id"] for i in base])}
+    heros, mal = [], 0
+    for hid, h in R["en"].items():
+        o_ = {"id": hid, "k": h["name"].replace("npc_dota_hero_", ""), "a": h["primary_attr"], "cx": h["complexity"], "at": h["attack_capability"], "ro": h["role_levels"], "s": [h[x] for x in ("str_base", "str_gain", "agi_base", "agi_gain", "int_base", "int_gain", "damage_min", "damage_max", "attack_rate", "attack_range", "armor", "magic_resistance", "movement_speed", "max_health", "max_mana", "health_regen", "mana_regen", "turn_rate", "sight_range_day", "sight_range_night", "projectile_speed")], "ab": []}
+        for l, _ in LG:
+            z = R[l][hid]; bon = {}; tl = {}
+            for a in z["abilities"]:
+                for s in a["special_values"]:
+                    for x in s["bonuses"]: tl.setdefault(x["name"], {}).setdefault("bonus_" + s["name"].lower(), str(dt_val([abs(x["value"])])[0]))
+            A = []
+            for a in z["abilities"]:
+                V = dt_ab(a, bon); t, m = dt_txt(a["desc_loc"], V); mal += m if l == "en" else 0
+                no = [x for x, y in (dt_txt(n, V) for n in a["notes_loc"]) if not y]; hd = [s for s in a["special_values"] if s["heading_loc"]]
+                A.append([a["name_loc"], t, no, dt_txt(a["shard_loc"], dt_ab(a, bon, "values_shard"), 1)[0], dt_txt(a["scepter_loc"], dt_ab(a, bon, "values_scepter"), 1)[0], [re.sub(r"\s*:\s*$", "", s["heading_loc"].replace("\xa0", " ")) for s in hd]])
+                if l == "en":
+                    o_["ab"].append({"k": a["name"], "b": int(a["behavior"]), "dm": a["damage"], "im": a["immunity"], "di": a["dispellable"], "cd": dt_val(a["cooldowns"]), "mc": dt_val(a["mana_costs"]), "cr": dt_val(a["cast_ranges"]), "in": 1 if a["ability_is_innate"] else 0, "gc": 1 if a["ability_is_granted_by_scepter"] else 0, "gs": 1 if a["ability_is_granted_by_shard"] else 0, "ty": a["type"], "v": [[dt_val(s["values_float"]), 1 if s["is_percentage"] else 0] for s in hd]})
+            tt = []
+            for t in z["talents"]:
+                V = {s["name"].lower(): str(dt_val([abs(x) for x in s["values_float"]])[0]) for s in t["special_values"] if s["values_float"]}; V.update(tl.get(t["name"], {})); tt.append(dt_txt(t["name_loc"], V)[0].replace("\xa0", " "))
+            T.setdefault(l, {}).setdefault("h", {})[hid] = [z["name_loc"], z["npe_desc_loc"], re.sub(r"<[^>]+>", "", z["hype_loc"] or ""), tt, A]
+        heros.append(o_)
+    comp = {}
+    for i in IL["en"]:
+        if i["name"].startswith("item_recipe_") and i["recipes"]: comp["item_" + i["name"][12:]] = i["recipes"][0]["items"]
+    objets = []; hors = {"stout_shield", "necronomicon", "necronomicon_2", "necronomicon_3", "wraith_pact", "tome_of_knowledge", "courier", "flying_courier", "trident", "tango_single", "cornucopia", "pocket_roshan", "royale_with_cheese"}  # retirés du jeu (notes de patch) mais encore dans les données
+    for i in base:
+        if i["name"][5:] in hors: continue
+        z = R["ien"][i["id"]]; nt = i["neutral_item_tier"]; co = z.get("item_cost") or 0
+        if co <= 0 and nt < 0 or not (z["desc_loc"] or any(s["heading_loc"] for s in z["special_values"]) or i["name"] in comp or co): continue
+        objets.append({"id": i["id"], "k": i["name"][5:], "c": co, "nt": nt, "r": comp.get(i["name"], []), "cd": dt_val(z["cooldowns"]), "mc": dt_val(z["mana_costs"]), "v": [[dt_val(s["values_float"]), 1 if s["is_percentage"] else 0] for s in z["special_values"] if s["heading_loc"]], "b": dt_bon(i["name"], z)})
+        for l, _ in LG:
+            y = R["i" + l][i["id"]]; V = dt_ab(y, {}); T[l].setdefault("i", {})[i["id"]] = [y["name_loc"], dt_txt(y["desc_loc"], V)[0], [x for x, m in (dt_txt(n, V) for n in y["notes_loc"]) if not m], re.sub(r"<[^>]+>", "", y["lore_loc"] or ""), [re.sub(r"\s*:\s*$", "", s["heading_loc"].replace("\xa0", " ")) for s in y["special_values"] if s["heading_loc"]]]
+    vu = {a["k"]: a["ni"] for h in o.get("h") or [] for a in h["ab"] if "ni" in a}
+    def img(a):  # certaines capacités innées n'ont pas d'icône propre
+        if a["k"] in vu: a["ni"] = vu[a["k"]]; return
+        a["ni"] = 0
+        try: urllib.request.urlopen(urllib.request.Request("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/" + a["k"] + ".png", method="HEAD", headers={"User-Agent": "Mozilla/5.0"}), timeout=20).close()
+        except urllib.error.HTTPError as e: a["ni"] = 1 if e.code == 404 else 0
+        except Exception: pass
+    with ThreadPoolExecutor(8) as ex: list(ex.map(img, [a for h in heros for a in h["ab"]]))
+    ids = {i["id"] for i in objets}
+    for i in objets: i["r"] = [x for x in i["r"] if x in ids]
+    # --- quatre derniers patchs
+    an = {}
+    for l in ("fr", "en"): an[l] = {a["id"]: a["name_loc"] for a in d("abilitylist", dict(LG)[l])["result"]["data"]["itemabilities"]}; an[l].update({a["id"]: a["name_loc"] for a in IL[l] if a["name_loc"]})
+    pat = []
+    for p in P[::-1][:4]:
+        x = {"v": p["patch_number"], "t": p["patch_timestamp"], "fr": [], "en": []}
+        for l, n in LG:
+            z = d("patchnotes?version=" + p["patch_number"], n); net = lambda L: [[y.get("indent_level", 1), re.sub(r"<[^>]+>", "", y["note"])] for y in L or [] if y.get("note") and y["note"].strip()]; q = x[l]
+            for g in z.get("general_notes") or []: q.append(["g", 0, g.get("title") or "", net(g.get("generic"))])
+            for g in (z.get("items") or []) + (z.get("neutral_items") or []): q.append(["i", g.get("ability_id"), an[l].get(g.get("ability_id"), ""), net(g.get("ability_notes"))])
+            for g in z.get("heroes") or []:
+                N = net(g.get("hero_notes")) + [[1, "Talent : " + y[1]] for y in net(g.get("talent_notes"))]
+                for a in g.get("abilities") or []: N += [[1, an[l].get(a.get("ability_id"), "") + " : " + y[1] if y[0] < 2 else y[1]] for y in net(a.get("ability_notes"))]
+                for s in g.get("subsections") or []:
+                    N += [[1, (s.get("title") or "") + " : " + y[1]] for y in net(s.get("general_notes"))]
+                    for a in s.get("abilities") or []: N += [[1, an[l].get(a.get("ability_id"), "") + " : " + y[1] if y[0] < 2 else y[1]] for y in net(a.get("ability_notes"))]
+                q.append(["h", g["hero_id"], "", N])
+            x[l] = [e for e in q if e[3]]
+        pat.append(x)
+    assert len(heros) > 120 and len(objets) > 200 and mal < 60, f"incomplet {len(heros)} {len(objets)} {mal}"
+    for x in pat: T["fr"].setdefault("p", []).append(x.pop("fr")); T["en"].setdefault("p", []).append(x.pop("en"))
+    json.dump(T["en"], open(os.path.join(C, "jeux_dten.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    return {"v": pa, "t0": int(time.time()), "h": heros, "i": objets, "p": pat, "T": T["fr"]}
+
+def dota_stats():
+    A = "https://api.opendota.com/api/"; o = ancien("dts"); S = js(A + "heroStats"); time.sleep(1); M = js(A + "proMatches"); H = {}
+    for h in S:
+        H[h["id"]] = {"r": [[h.get(f"{n}_pick") or 0, h.get(f"{n}_win") or 0] for n in range(1, 9)], "t": [h.get("turbo_picks") or 0, h.get("turbo_wins") or 0], "p": [h.get("pro_pick") or 0, h.get("pro_win") or 0, h.get("pro_ban") or 0], "e": [h.get("pub_pick_trend") or [], h.get("pub_win_trend") or []], "as": h.get("base_attack_time") or 100}
+    assert len(H) > 120 and sum(x["r"][3][0] for x in H.values()) > 10000, "statistiques incomplètes"
+    I, ti = o.get("i") or {}, o.get("ti") or 0
+    if ti < time.time() - 86400:  # objets achetés en parties pro : une fois par jour
+        n = 0
+        for k in H:
+            try:
+                z = js(A + f"heroes/{k}/itemPopularity"); q = [sorted(((int(a), b) for a, b in z[f].items()), key=lambda x: -x[1])[:8] for f in ("start_game_items", "early_game_items", "mid_game_items", "late_game_items")]
+                I[str(k)] = q; n += 1
+            except Exception: pass
+            time.sleep(1.1)
+        if n > 100: ti = int(time.time())
+    m = [[x["match_id"], x["start_time"], x["duration"], x.get("radiant_name") or "?", x.get("dire_name") or "?", x["radiant_score"], x["dire_score"], 1 if x["radiant_win"] else 0, (x.get("league_name") or "").strip()] for x in M if x.get("radiant_name") and x.get("dire_name")]
+    return {"h": H, "i": I, "ti": ti, "m": m[:80]}
+
+SRC = {"dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1364,6 +1497,7 @@ def main(force=(), seuls=()):
         if k == "ar" and not any("rc" in i for i in ancien("ar").get("items") or []): vieux = True
         if k == "pe" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("peen", "pet", "peten", "pem", "pemen")): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
+        if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
             d = f(); d["at"] = int(time.time() * 1000)
