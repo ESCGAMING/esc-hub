@@ -353,7 +353,52 @@ def pocket():
     assert len(C) > 4000 and len(T) > 15, "données incomplètes"
     return {"c": C, "s": S, "r": ra, "t": T}
 
-SRC = {"pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Helldivers 2 (API communautaire, codes de stratagèmes MIT) ----------------
+def helldivers():
+    A = "https://api.helldivers2.dev/api/v1/"; G = "https://raw.githubusercontent.com/k33bs/Helldivers-2-Stratagem-JSON-Generator/HEAD/"; I = "https://raw.githubusercontent.com/nvigneux/Helldivers-2-Stratagems-icons-svg/HEAD/"
+    def api(u, l="fr-FR"):
+        # l'API limite à 5 demandes par 10 secondes et demande un nom de programme
+        for i in range(4):
+            try:
+                time.sleep(2.2)
+                with urllib.request.urlopen(urllib.request.Request(A + u, headers={"User-Agent": "esc-fan-site", "X-Super-Client": "esc-fan-site", "X-Super-Contact": "none", "Accept-Language": l}), timeout=40) as r: return json.load(r)
+            except Exception:
+                if i == 3: raise
+                time.sleep(11)
+    def txt(u):
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=40) as r: return r.read().decode("utf-8")
+    pl = api("planets"); t = int(time.time() * 1000); w = api("war"); ca = api("campaigns"); od = api("assignments"); fr = api("dispatches"); en = {d["id"]: d for d in api("dispatches", "en-US")}
+    ms = lambda s: int(__import__("datetime").datetime.fromisoformat(re.sub(r"\.\d+", "", s).replace("Z", "+00:00")).timestamp() * 1000)
+    def pc(p):
+        e = p["event"]; s = p["position"]
+        return [p["index"], p["name"], p["sector"], s["x"], s["y"], p["currentOwner"], p["statistics"]["playerCount"], p["health"], p["maxHealth"], p["regenPerSecond"], p["biome"]["name"], [h["name"] for h in p["hazards"] if h["name"] != "None"], p["waypoints"],
+                e and {"id": e["id"], "f": e["faction"], "h": e["health"], "m": e["maxHealth"], "a": ms(e["startTime"]), "b": ms(e["endTime"])}, [[r["name"], r["health"], r["maxHealth"], r["players"], 1 if r["isAvailable"] else 0] for r in p.get("regions") or [] if r.get("name")]]
+    # dépêches : le titre et un court extrait
+    def ti(m):
+        L = [re.sub(r"\s+", " ", x).strip() for x in re.sub(r"<[^>]+>", "", m or "").strip().split("\n") if x.strip()]
+        if not L: return ""
+        h = L[0][:80]; b = " ".join(L[1:]); return h.capitalize() + (" : " + (b if len(b) < 90 else b[:88].rsplit(" ", 1)[0] + "…") if b and len(h) < 60 else "")
+    N = [{"d": d["published"], "t": ti(d["message"]), "te": ti((en.get(d["id"]) or d)["message"])} for d in sorted(fr, key=lambda d: d["published"], reverse=True)[:8] if ti(d["message"])]
+    gen = txt(G + "generate.js"); sq = json.loads(txt(G + "sequences.json")); bl = lambda n: gen[gen.index("const " + n):].split("\n}" if n in ("NAME_MAP", "DEPT_MAP", "SHARED_ICONS") else "\n]", 1)[0]
+    nm = {b.replace("\\'", "'"): a.replace("\\'", "'") for a, b in re.findall(r"^\s*['\"](.+?)['\"]:\s*['\"](.+?)['\"]", bl("NAME_MAP"), re.M)}; sh = dict(re.findall(r"'(.+?)':\s*'(.+?)'", bl("SHARED_ICONS"))); ob = set(re.findall(r"'(.+?)'", bl("OBJECTIVE_STRATAGEMS")))
+    tree = {re.sub(r"[^a-z0-9]", "", x["path"].split("/")[-1][:-4].lower()): x["path"] for x in js("https://api.github.com/repos/nvigneux/Helldivers-2-Stratagems-icons-svg/git/trees/HEAD?recursive=1")["tree"] if x["path"].endswith(".svg")}
+    def svg(x):
+        # une seule ligne ; une image mal formée est écartée plutôt que d'apparaître cassée
+        x = re.sub(r"\s+", " ", x).replace("> <", "><").strip()
+        try: __import__("xml.etree.ElementTree").etree.ElementTree.fromstring(x)
+        except Exception: return ""
+        return x
+    def st(n):
+        s = sh.get(n, n); p = tree.get(re.sub(r"[^a-z0-9]", "", nm.get(s, s).lower())) or tree.get(re.sub(r"[^a-z0-9]", "", s.lower())); d = p.split("/")[0] if p else ""
+        c = "Objectives" if n in ob else "Common" if d == "General Stratagems" or n == "Eagle Rearm" else "Offensive" if re.match(r"(Eagle|Orbital) ", n) else "Defense" if re.match(r"(A|E)/|MD-|FX-12", n) or re.search(r"Sentry|Mine|Emplacement|Battlement|Tower$", n) else "Supply"
+        return {"n": n, "q": sq[n], "c": c, "d": "" if d == "General Stratagems" else d, "i": svg(txt(I + urllib.parse.quote(p))) if p else ""}
+    with ThreadPoolExecutor(6) as ex: L = list(ex.map(st, sq))
+    O = ["Common", "Offensive", "Supply", "Defense", "Objectives"]; L.sort(key=lambda s: O.index(s["c"]))
+    assert len(pl) > 200 and len(L) > 90, "données incomplètes"
+    sw = w["statistics"]
+    return {"t": t, "p": [pc(p) for p in pl], "ca": [c["planet"]["index"] for c in ca], "w": {k: sw[k] for k in ("terminidKills", "automatonKills", "illuminateKills", "missionsWon", "deaths", "friendlies")}, "o": [{"b": a.get("briefing") or a.get("description") or a.get("title") or "", "e": ms(a["expiration"]) if a.get("expiration") else 0, "r": sum(x.get("amount") or 0 for x in (a.get("rewards") or [a.get("reward")]) if x)} for a in od], "n": N, "s": L}
+
+SRC = {"hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -369,7 +414,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(6) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(7) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")

@@ -161,6 +161,14 @@ def generer(d, web):
         P.append(("pokemon-pocket/derniere-extension", f"Pokémon Pocket : toutes les cartes de {s['n']}", f"Les {len(CC)} cartes de l'extension {s['n']} ({s['k']}) de Pokémon TCG Pocket, avec leur image et leur rareté.", "pk_cards", "Cocher ma collection", crt(2), None))
         MCP["pk"] = ("pokemon-pocket/derniere-extension", ("pokemon-pocket/latest-set", f"Pokémon Pocket: every card in {s['en']}", f"All {len(CC)} cards in the {s['en']} ({s['k']}) set of Pokémon TCG Pocket, with picture and rarity.", "Track my collection", crt(3)))
 
+    # ---- Helldivers 2 : codes de stratagèmes ----
+    hd = d.get("hd") or {}
+    if hd.get("s"):
+        AR = {"W": "⬆", "S": "⬇", "A": "⬅", "D": "➡"}; CF = {"Common": ("Communs", "Common"), "Offensive": ("Frappes offensives", "Offensive"), "Supply": ("Équipement", "Supply"), "Defense": ("Défense", "Defense"), "Objectives": ("Objectifs de mission", "Mission objectives")}
+        hst = lambda k: "".join(f"<h2>{e(v[k])}</h2><table>" + "".join(f'<tr><td>{e(s["n"])}</td><td style="font-size:20px;letter-spacing:4px;white-space:nowrap">{"".join(AR[q] for q in s["q"])}</td></tr>' for s in hd["s"] if s["c"] == c) + "</table>" for c, v in CF.items())
+        P.append(("helldivers-2/codes-stratagemes", "Helldivers 2 : tous les codes de stratagèmes", f"Les {len(hd['s'])} codes de flèches des stratagèmes de Helldivers 2, rangés par famille : frappes, équipement, défense et objectifs.", "hd_hero", "M'entraîner aux codes", hst(0), None))
+        MCP["hd"] = ("helldivers-2/codes-stratagemes", ("helldivers-2/stratagem-codes", "Helldivers 2: every stratagem code", f"All {len(hd['s'])} Helldivers 2 stratagem arrow codes, sorted by type: strikes, supply, defense and mission objectives.", "Practice the codes", hst(1)))
+
     # ---- versions anglaises (mêmes données ; noms anglais quand la source les donne) ----
     EN = {}  # chemin français -> (chemin, titre, description, bouton, corps)
     try: NE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_en.json"), encoding="utf-8"))
@@ -231,7 +239,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}
