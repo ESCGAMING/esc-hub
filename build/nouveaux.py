@@ -582,13 +582,22 @@ def warframe_direct():
     return d
 
 def warframe():
-    A = "https://api.warframestat.us/"; old = ancien("wa"); p = os.path.join(C, "jeux_wa.json"); frais = old.get("f") and time.time() * 1000 - (old.get("base") or 0) < 24 * 36e5 and os.path.exists(os.path.join(C, "jeux_waen.json"))
+    A = "https://api.warframestat.us/"; old = ancien("wa"); p = os.path.join(C, "jeux_wa.json"); frais = old.get("f") and time.time() * 1000 - (old.get("base") or 0) < 24 * 36e5 and old.get("rl") and os.path.exists(os.path.join(C, "jeux_waen.json"))
     try: live = warframe_direct()
     except Exception as x:
         live = old.get("live") or {}
         if "-v" in sys.argv: print("état officiel :", repr(x)[:150])
     if frais: old["live"] = live; old.pop("at", None); return old
     with ThreadPoolExecutor(3) as ex: ff, fe, wf_, we, mf, me, wo = ex.map(lambda u: js(A + u), ["warframes?language=fr", "warframes", "weapons?language=fr", "weapons", "mods?language=fr", "mods", "pc"])
+    rd = {}
+    for pl, N in js("https://drops.warframestat.us/data/missionRewards.json")["missionRewards"].items():
+        for no, v in N.items():
+            if v.get("isEvent"): continue
+            for ro, L in (v["rewards"].items() if isinstance(v["rewards"], dict) else [("", v["rewards"])]):
+                for x in L:
+                    m = re.match(r"((?:Lith|Meso|Neo|Axi|Requiem) \w+) Relic", x["itemName"])
+                    if m: rd.setdefault(m[1], []).append([x["chance"], no, pl, v["gameMode"], ro])
+    rd = {k: sorted(v, key=lambda x: -x[0])[:4] for k, v in rd.items()}; assert len(rd) > 20
     net = lambda s: re.sub(r"\s+", " ", re.sub(r"\|[A-Za-z_%0-9]+\|", "X", re.sub(r"<[^>]*>", "", (s or "").replace("\\n", " ")))).strip(); ix = lambda L: {x["uniqueName"]: x for x in L}
     fe, we, me = ix(fe), ix(we), ix(me); R = {}
     def drops(L):
@@ -603,6 +612,24 @@ def warframe():
     ID = lambda x: x["uniqueName"].replace("/Lotus/", "")
     FR = [{"id": ID(x), "n": net(x["name"]), "i": x.get("imageName") or "", "ty": x["type"], "s": [x.get("health") or 0, x.get("shield") or 0, x.get("armor") or 0, x.get("power") or 0, num(x.get("sprintSpeed"))], "mr": x.get("masteryReq") or 0, "p": 1 if x.get("isPrime") else 0, "v": 1 if x.get("vaulted") else 0, "ab": [[net(a["name"]), a.get("imageName") or ""] for a in x["abilities"]], "c": comp(x), "y": (x.get("releaseDate") or "")[:4]} for x in ff if x.get("name") and x["type"] in ("Warframe", "Archwing", "Necramech")]
     WE = [{"id": ID(x), "n": net(x["name"]), "en": net((we.get(x["uniqueName"]) or x)["name"]), "i": x.get("imageName") or "", "ty": x.get("type") or "", "k": x.get("productCategory") or "", "mr": x.get("masteryReq") or 0, "d": num(x.get("totalDamage"), 1), "s": [num((x.get("criticalChance") or 0) * 100, 1), num(x.get("criticalMultiplier"), 1), num((x.get("procChance") or 0) * 100, 1), num(x.get("fireRate")), x.get("magazineSize") or 0, num(x.get("reloadTime")), x.get("disposition") or 0], "p": 1 if x.get("isPrime") else 0, "v": 1 if x.get("vaulted") else 0, "c": comp(x)} for x in wf_ if x.get("name") and x.get("masterable") and x.get("type") != "Zaw Component"]
+    # contenu officiel des reliques : la source des pièces a plusieurs mois de retard, on remplace ses reliques
+    PA, rl = {}, {}
+    for g, L in ((0, FR), (1, WE)):
+        for i, x in enumerate(L):
+            for j, c in enumerate(x["c"]):
+                if c[3] and c[3][0] == "r": c[3] = 0
+                PA[(x.get("en") or x["n"]).lower() + " " + c[0].lower()] = (g, i, j)
+    for r in js("https://drops.warframestat.us/data/relics.json")["relics"]:
+        if r["state"] != "Intact" or not r.get("relicName"): continue
+        k = r["tier"] + " " + r["relicName"]; rl[k] = []
+        for x in r["rewards"]:
+            q = 1 if x["chance"] > 20 else 2 if x["chance"] > 5 else 3; s = x["itemName"].lower(); z = PA.get(s) or PA.get(re.sub(" blueprint$", "", s))
+            rl[k].append([*z, q] if z else [x["itemName"], q])
+            if z:
+                c = (FR, WE)[z[0]][z[1]]["c"][z[2]]
+                if not c[3] or c[3][0] != "r": c[3] = ["r", []]
+                c[3][1].append([k, q])
+    assert len(rl) > 700
     MO, vu = [], set()
     # un même mod existe en version débutant et complète : on garde la complète
     for x in sorted(mf, key=lambda x: -(x.get("fusionLimit") or 0)):
@@ -613,7 +640,7 @@ def warframe():
     T = lambda L: {ID(x): [net(x.get("description")), net(x.get("passiveDescription"))] + [net(a.get("description")) for a in x.get("abilities") or []] for x in L if x.get("name")}
     json.dump({"f": T(fe.values()), "w": {ID(x): net(x.get("description")) for x in we.values()}}, open(os.path.join(C, "jeux_waen.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     iso = lambda s: int(__import__("datetime").datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1000)
-    return {"f": FR, "w": WE, "m": MO, "T": {"f": T(ff), "w": {ID(x): net(x.get("description")) for x in wf_ if x.get("name")}}, "live": live, "base": int(time.time() * 1000),
+    return {"f": FR, "w": WE, "m": MO, "T": {"f": T(ff), "w": {ID(x): net(x.get("description")) for x in wf_ if x.get("name")}}, "rd": rd, "rl": rl, "live": live, "base": int(time.time() * 1000),
         "cy": {"va": [iso(wo["vallisCycle"]["expiry"]), 1 if wo["vallisCycle"]["isWarm"] else 0], "za": [iso(wo["zarimanCycle"]["expiry"]), 1 if wo["zarimanCycle"]["state"] == "corpus" else 0], "du": [iso(wo["duviriCycle"]["expiry"]), wo["duviriCycle"]["state"]], "ce": [iso(wo["cetusCycle"]["expiry"]), 1 if wo["cetusCycle"]["isDay"] else 0], "ea": [iso(wo["earthCycle"]["expiry"]), 1 if wo["earthCycle"]["isDay"] else 0]}}
 
 SRC = {"wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures

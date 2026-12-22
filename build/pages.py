@@ -181,7 +181,8 @@ def generer(d, web):
     wa = d.get("wa") or {}
     if wa.get("f"):
         PF = sorted((x for x in wa["f"] if x["p"] and any(c[3] and c[3][0] == "r" for c in x["c"])), key=lambda x: x["n"]); PN = {"Blueprint": "Schéma", "Chassis": "Châssis", "Neuroptics": "Neuroptiques", "Systems": "Systèmes", "Harness": "Harnais", "Wings": "Ailes"}
-        wst = lambda k: "".join(f'<h2>{e(x["n"])}{(" (vaulted)" if k else " (au coffre)") if x["v"] else ""}</h2><table>' + "".join(f'<tr><td>{e(c[0] if k else PN.get(c[0], c[0]))}</td><td>{", ".join(r[0] for r in c[3][1])}</td></tr>' for c in x["c"] if c[3] and c[3][0] == "r") + "</table>" for x in PF)
+        RD = wa.get("rd") or {}; vo = lambda x: not any(r[0] in RD for c in x["c"] if c[3] and c[3][0] == "r" for r in c[3][1]); rel = lambda c: ", ".join((f"<b>{r[0]}</b>" if r[0] in RD else r[0]) for r in sorted(c[3][1], key=lambda r: r[0] not in RD))
+        wst = lambda k: f"<p>{'Relics in bold currently drop in missions. The others are vaulted: trade for them or wait for a return.' if k else 'En gras : les reliques qui tombent en ce moment en mission. Les autres sont au coffre : échange ou réouverture.'}</p>" +  "".join(f'<h2>{e(x["n"])}{(" (vaulted)" if k else " (au coffre)") if vo(x) else ""}</h2><table>' + "".join(f'<tr><td>{e(c[0] if k else PN.get(c[0], c[0]))}</td><td>{rel(c)}</td></tr>' for c in x["c"] if c[3] and c[3][0] == "r") + "</table>" for x in PF)
         P.append(("warframe/reliques-prime", "Warframe : quelle relique pour chaque Warframe prime", f"Les reliques à ouvrir pour chaque pièce des {len(PF)} Warframes prime, et celles qui sont au coffre.", "wa_farm", "Chercher une relique", wst(0), None))
         MCP["wa"] = ("warframe/reliques-prime", ("warframe/prime-relics", "Warframe: which relics drop every Prime frame", f"Every relic to crack for the parts of all {len(PF)} Prime Warframes, including which ones are vaulted.", "Search a relic", wst(1)))
 
