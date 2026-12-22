@@ -1658,6 +1658,107 @@ def rust():
     json.dump({"c": T, "t": te, "d": de}, open(os.path.join(C, "jeux_rul.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     return {"sha": sha, "b": meta["build"], "up": meta["updated"][:10], "i": it, "h": {k: nom[k] for k in {x[0] for t in T.values() for x in t[1]} | {n[2] for t in te for n in t[2]} | {o[z] for v in ve for o in v[1] for z in (0, 2)} if k in nom and k not in vis}, "ex": EX, "ra": ra, "we": we, "me": me, "ar": ar, "co": co, "an": an, "mo": list(M.values()), "ve": ve, "rc": [[r["type"], r["efficiency"], r["seconds"]] for r in L("recyclers")]}
 
+# ---------------- Wuthering Waves (WutheringWaves_Data pour les tables, encore.moe pour les personnages et les armes) ----------------
+def wuwa():
+    import collections
+    B = "https://raw.githubusercontent.com/Arikatsu/WutheringWaves_Data/HEAD/"; A = "https://api-v2.encore.moe/api/"; IMG = "https://api-v2.encore.moe/resource/Data"
+    old = ancien("ww"); v = js(A + "fr/new")[0]; ver = v["GameVer"] + "/" + v["ResVer"]; KS = ("wwen", "wwk", "wwken", "wwh", "wwhen")
+    def manque(L):   # images des nouveautés pas encore mises en ligne par la source
+        def f(p):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(IMG + p + ".webp", headers={"User-Agent": UA}, method="HEAD"), timeout=25) as r: return r.status != 200
+            except urllib.error.HTTPError as x: return x.code == 404
+            except Exception: return False
+        with ThreadPoolExecutor(6) as ex: return [p for p, x in zip(L, ex.map(f, L)) if x]
+    if old.get("rv") == ver and "no" in old and all(os.path.exists(os.path.join(C, f"jeux_{k}.json")) for k in KS): old["no"] = manque(old["no"]); return old
+    b = lambda n: js(B + "BinData/" + n + ".json"); LG = ("fr", "en")
+    TX = {l: {x["Id"]: x["Content"] for x in js(B + f"Textmaps/{l}/multi_text/MultiText.json")} for l in LG}
+    img = lambda p: (p or "").replace("https://api-v2.encore.moe/resource/Data", "").replace("https://api.encore.moe/resource/Data", "").split(".")[0]
+    def net(s, pr=()):
+        s = re.sub(r"\{(\d+)\}", lambda m: str(pr[int(m[1])]) if int(m[1]) < len(pr) else "", s or "")
+        s = re.sub(r"\{Male=([^;}]*);Female=([^}]*)\}", r"\1", s); s = re.sub(r"\{Cus:[^}]*\}|\{\w+=?[^}]*\}", "", s)
+        s = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>|\\n", "\n", s))); return re.sub(r"\n{3,}", "\n\n", s).strip()
+    cn = lambda x: x.get("Content") if isinstance(x, dict) else x
+    t = lambda l, k, pr=(): net(TX[l].get(k) or TX["en"].get(k) or "", pr)
+    L = js(A + "fr/character")["roleList"]; WL = [w for w in js(A + "fr/weapon")["weapons"]]
+    def charge(u):
+        for i in range(3):
+            try: return js(A + u)
+            except Exception:
+                if i == 2: raise
+                time.sleep(3)
+    with ThreadPoolExecutor(4) as ex:
+        F = {u: r for u, r in zip(us, ex.map(charge, us))} if (us := [f"{l}/character/{c['Id']}" for l in LG for c in L] + [f"{l}/weapon/{w['Id']}" for l in LG for w in WL]) else {}
+    con = lambda I, or_=0: [[i["Key"], i["Value"]] for i in I or []] + ([[2, or_]] if or_ else [])
+    rec = {x["RoleId"]: x["RecommendFetterGroups"] for x in b("VisionRecommend/phantomrecommend")}; dev = {x["RoleId"]: x["RecommandWeapon"] for x in b("RoleDev/roledevproject")}
+    el = {}; wt = {}; c = []; T = {l: {"c": {}, "w": {}, "e": {}, "g": {}, "m": {}, "el": {}, "wt": {}, "p": {}} for l in LG}; K = {l: {} for l in LG}; vus = set()
+    TY = {"Attaques normales": 0, "Compétence résonatrice": 1, "Forte Circuit": 2, "Libération résonatrice": 3, "Compétence d'Intro": 4, "Compétence d'Outro": 5, "Compétence essentielle": 6, "Interruption de tonalité": 7}
+    for r in sorted(L, key=lambda r: r["Id"]):
+        i = r["Id"]; f = F[f"fr/character/{i}"]; g = F[f"en/character/{i}"]
+        if (cn(f["Name"]), f["ElementId"]) in vus or not f.get("Skills") or not f.get("Breaches"): continue
+        vus.add((cn(f["Name"]), f["ElementId"])); e, w = f["ElementId"], f["WeaponType"]; el[e] = img(f["ElementIcon"]); wt[w] = img(f["WeaponTypeIcon"])
+        st = [round(p["GrowthValues"][-1]["value"], 2) for p in f["Properties"][:3]]
+        up = list({TY.get(s["SkillType"], 6): s for s in reversed(f["Skills"]) if len(s["Consumes"]) >= 9}.values()); up.sort(key=lambda s: TY.get(s["SkillType"], 6)); tr = f["SkillTree"]
+        c.append({"id": i, "q": f["QualityId"], "e": e, "w": w, "i": img(r["RoleHeadIcon"]), "p": img(f["FormationRoleCard"]), "s": st, "ca": [con(x["BreachConsume"]) for x in f["Breaches"] if x["BreachConsume"]],
+                  "ct": [[TY.get(s["SkillType"], 6), [con(x["Consume"]) for x in s["Consumes"] if x["Consume"]]] for s in up], "cx": [con(x["Consume"]) for x in tr if x["Consume"]], "rg": rec.get(i) or [], "rw": dev.get(i) or [], "si": [img(s["Icon"]) for s in f["Skills"]], "tg": [x["TagName"] for x in f["Tags"]][:1]})
+        for l, z in (("fr", f), ("en", g)):
+            T[l]["el"][e] = z["ElementName"]; T[l]["wt"][w] = z["WeaponTypeName"]; T[l]["c"][i] = [cn(z["Name"]), net(cn(z["NickName"])), [x["TagName"] for x in z["Tags"]]]
+            fv = z.get("favorRole") or {}; q = lambda k: net(cn(fv.get(k)))
+            K[l][i] = {"d": net(cn(z["Introduction"])), "f": [q("Birthday"), q("Country"), q("Influence"), q("TalentName")], "k": [[net(s["SkillType"]), net(s["SkillName"]), net(s["SkillDescribe"]), [[net(a["attributeName"]), (lambda V: V[0] if len(set(V)) == 1 else V)(a["values"][:10])] for a in s["SkillAttributes"] if a.get("values")]] for s in z["Skills"]],
+                       "r": [[net(x["NodeName"]), net(x["AttributesDescription"])] for x in z["ResonantChain"]], "t": [net(x["PropertyNodeTitle"]) + "|" + net(x["PropertyNodeDescribe"]) for x in tr and z["SkillTree"]]}
+    ws = []
+    for w in WL:
+        i = w["Id"]; f = F[f"fr/weapon/{i}"]; g = F[f"en/weapon/{i}"]
+        if not f.get("IsShow") or not f.get("WeaponName") or len(f.get("Properties") or []) < 2 or not f.get("Breaches"): continue
+        ws.append({"id": i, "t": f["WeaponType"], "q": f["QualityId"], "i": img(w["Icon"]), "s": [str(p["GrowthValues"][-1]["Value"]) for p in f["Properties"][:2]], "ca": [con(x["Consume"], x["GoldConsume"]) for x in sorted(f["Breaches"], key=lambda x: x["Level"]) if x["Consume"]]})
+        for l, z in (("fr", f), ("en", g)): T[l]["w"][i] = [z["WeaponName"], net(z.get("ResonName")), net(z["Desc"]), z["Properties"][1]["Name"]]
+    # échos et sonates
+    PI, PS, FG, FE, RA = b("phantom/phantomitem"), {x["PhantomSkillId"]: x for x in b("phantom/phantomskill")}, b("phantom/phantomfettergroup"), {x["Id"]: x for x in b("phantom/phantomfetter")}, {x["Rare"]: x["Cost"] for x in b("phantom/phantomrarity")}
+    G = {}; ec = {}
+    for x in PI:
+        if x["PhantomType"] != 1 or x["ParentMonsterId"] or x["QualityId"] != 5 or not x.get("FetterGroup") or x["MonsterId"] in ec: continue
+        n = t("fr", x["MonsterName"])
+        if not n: continue
+        s = PS.get(x["SkillId"]) or {}; pr = ((s.get("LevelDescStrArray") or [{}])[-1]).get("ArrayString") or []
+        ec[x["MonsterId"]] = [x["MonsterId"], RA[x["Rarity"]], x["FetterGroup"], x["ElementType"], img(x["IconMiddle"]), s.get("SkillCD") or 0]
+        for l in LG: T[l]["e"][x["MonsterId"]] = [t(l, x["MonsterName"]), t(l, s.get("DescriptionEx"), pr)]
+    ug = {g for x in ec.values() for g in x[2]}
+    for x in FG:
+        if x["Id"] not in ug: continue
+        G[x["Id"]] = [img(x["FetterElementPath"]), [m["Key"] for m in x["FetterMap"]]]
+        for l in LG: T[l]["g"][x["Id"]] = [t(l, x["FetterGroupName"]), *[t(l, FE[m["Value"]]["EffectDescription"], FE[m["Value"]]["EffectDescriptionParam"]) for m in x["FetterMap"]]]
+    # statistiques principales au niveau 25 (la croissance va de 1 à 5)
+    PX = {x["Id"]: x for x in b("property/propertyindex")}; MI = {x["Id"]: x for x in b("phantom/phantommainpropitem")}; gr = max(x["Value"] for x in b("phantom/phantomgrowth") if x["GrowthId"] == 1) / 10000; mp = {}; fx = {}
+    for x in b("phantom/phantommainproperty"):
+        g = x["RandGroupId"]
+        if g // 100 != 5 or g > 503: continue
+        a, z = (MI[k] for k in x["PropGroup"]); cost = {501: 4, 502: 3, 503: 1}[g]; pc = a["AddType"] == 2 or PX[a["PropId"]]["IsPercent"]; val = a["StandardProperty"] * gr
+        mp.setdefault(cost, []).append([a["PropId"], 1 if pc else 0, round(val / 100 if pc else val, 1)]); fx[cost] = [z["PropId"], round(z["StandardProperty"] * gr)]
+    for l in LG: T[l]["p"] = {k: t(l, PX[k]["Name"]) for k in {q[0] for M in mp.values() for q in M} | {q[0] for q in fx.values()}}
+    # matériaux
+    IT = {x["Id"]: x for x in b("item/iteminfo")}; AC = {x["Id"]: x for x in b("accesspath/accesspath")}
+    use = collections.OrderedDict((k, 1) for x in c + ws for a in x["ca"] + x.get("cx", []) + [z for q in x.get("ct", []) for z in q[1]] for k, _ in a)
+    m = {}
+    for k in list(use) + [43010004, 43020004]:
+        x = IT.get(k)
+        if not x: continue
+        m[k] = [x["QualityId"], k // 100000, img(x["IconMiddle"])]
+        for l in LG: T[l]["m"][k] = [t(l, x["Name"]), list(dict.fromkeys(q for q in (t(l, AC[a]["Description"]) for a in x["ItemAccess"] if a in AC) if q))[:6]]
+    RX = [x for x in b("role_level/rolelevelconsume") if x["ConsumeGroupId"] == 10001]; WX = b("weapon/weaponlevel"); lim = [20, 40, 50, 60, 70, 80, 90]
+    xr = [sum(x["ExpCount"] for x in RX if x["Level"] <= n) for n in lim]; xw = {q: [sum(x["Exp"] for x in WX if x["LevelId"] == q and x["Level"] < n) for n in lim] for q in (3, 4, 5)}
+    # succès
+    AG = {x["Id"]: x for x in b("achievement/achievementgroup") if x.get("Enable")}; H = {l: {} for l in LG}; h = []
+    for x in b("achievement/achievement"):
+        if x["GroupId"] not in AG or not t("fr", x["Name"]): continue
+        h.append([x["Id"], x["GroupId"], 1 if x["Hidden"] else 0])
+        for l in LG: H[l][x["Id"]] = [t(l, x["Name"]), t(l, x["Desc"])]
+    hg = {l: {g: t(l, AG[g]["Name"]) for g in {x[1] for x in h}} for l in LG}
+    if len(c) < 50 or len(ws) < 90 or len(ec) < 100 or len(G) < 20 or len(h) < 900: raise ValueError(f"données Wuthering Waves incomplètes {len(c)} {len(ws)} {len(ec)} {len(G)} {len(h)}")
+    def W(n, d): json.dump(d, open(os.path.join(C, f"jeux_{n}.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    W("wwen", T["en"]); W("wwk", K["fr"]); W("wwken", K["en"]); W("wwh", {"h": h, "g": hg["fr"], "T": H["fr"]}); W("wwhen", {"g": hg["en"], "T": H["en"]})
+    no = manque(sorted({p for p in [q for x in c for q in (x["i"], x["p"], *x["si"])] + [x["i"] for x in ws] + [x[4] for x in ec.values()] + [x[0] for x in G.values()] + [x[2] for x in m.values()] if p}))
+    return {"no": no, "rv": ver, "ver": ".".join(v["GameVer"].split(".")[:2]), "u": IMG, "c": c, "w": ws, "x": list(ec.values()), "g": G, "m": m, "mp": mp, "fx": fx, "el": el, "wt": wt, "xr": xr, "xw": xw, "T": T["fr"]}
+
 # ---------------- codes gratuits de tous les jeux (hoyo-codes.seria.moe, api.ennead.cc) ----------------
 def codes():
     old = ancien("cx"); vu = old.get("vu") or {}; g = {}; j = int(time.time() // 86400)
@@ -1677,7 +1778,7 @@ def codes():
     # jour où le site a vu chaque code pour la première fois ; 0 = déjà là au premier relevé de ce jeu
     return {"g": g, "vu": {f"{k}:{c[0]}": vu.get(f"{k}:{c[0]}", j if any(x.startswith(k + ":") for x in vu) else 0) for k in g for c in g[k]}}
 
-SRC = {"cx": (codes, 0), "ru": (rust, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+SRC = {"cx": (codes, 0), "ru": (rust, 6), "ww": (wuwa, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1692,6 +1793,7 @@ def main(force=(), seuls=()):
         if k == "pe" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("peen", "pet", "peten", "pem", "pemen")): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k == "pw" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("pwen", "pwo", "pwoen")): vieux = True
+        if k == "ww" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("wwen", "wwk", "wwken", "wwh", "wwhen")): vieux = True
         if k == "ru" and not os.path.exists(os.path.join(C, "jeux_rul.json")): vieux = True
         if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"

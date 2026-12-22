@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul"):
+for _g in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -154,7 +154,7 @@ try:
 except Exception as _x: print("noms anglais :", _x)
 # Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
-_lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul") if d.get(k)}
+_lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}
@@ -222,6 +222,7 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
     _ic("g6", lambda d: _by(d["chars"], lambda c: c["n"] == "Lucia Caminos"))
     _ic("mc", lambda d: d["pi"]["grass_block"])
     _ic("gi", lambda d: "https://gi.yatta.moe/assets/UI/UI_AvatarIcon_PlayerGirl.png")
+    _ic("ww", lambda d: d["u"] + next(c for c in d["c"] if c["id"] == 1205)["i"] + ".webp")
     _ic("ru", lambda d: f"https://cdn.jsdelivr.net/gh/bobosneefdev/rust-items-json@{d['sha']}/data/icons/rifle.ak.webp")
     _ic("pw", lambda d: f"https://cdn.jsdelivr.net/gh/oMaN-Rod/palstudio@{d['sha']}/ps-ui/src/lib/assets/img/t_sheepball_icon_normal.webp")
     _ic("dt", lambda d: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/axe.png")
@@ -254,7 +255,7 @@ t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M")
 assert '<script src="data.js"></script>' in t
 if WEB:
     U = "https://escgaming.github.io/esc-hub/"
-    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, Monster Hunter Wilds, Warframe, Genshin Impact, Honkai: Star Rail, Teamfight Tactics, Path of Exile 2, Dota 2, Palworld, Rust, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
+    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, Monster Hunter Wilds, Warframe, Genshin Impact, Honkai: Star Rail, Teamfight Tactics, Path of Exile 2, Dota 2, Palworld, Rust, Wuthering Waves, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
     head = f"""<meta name="description" content="{ds}">
 <link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">
@@ -262,7 +263,7 @@ if WEB:
     # lien direct vers un jeu : ses données partent dès le début de la page, sans attendre la lecture du code
     head += """<script>(function(){var X=__EXT2__,x=location.hash.slice(1),g=x.slice(0,2),e=0;try{e=localStorage.getItem("esc_lang")==="en"}catch(_){}
 if(!/^(fn|[a-z][a-z0-9]_)/.test(x))return;var K={c2:["cs"],vl:["va"],mw:["cod"],wz:["cod"],fn:["fncos"],ar:["ar","are"]}[g]||[g];if(e&&X[g+"en"])K.push(g+"en");
-var H={gi:"gi.yatta.moe",sr:"sr.yatta.moe",tt:"ddragon.leagueoflegends.com",pe:"repoe-fork.github.io",dt:"cdn.cloudflare.steamstatic.com",pw:"cdn.jsdelivr.net",ru:"cdn.jsdelivr.net",fn:"fortnite-api.com",wa:"cdn.warframestat.us",lo:"ddragon.leagueoflegends.com",vl:"media.valorant-api.com",bs:"cdn.brawlify.com",pk:"cdn.jsdelivr.net"}[g];if(H){var l=document.createElement("link");l.rel="preconnect";l.href="https://"+H;document.head.appendChild(l)}
+var H={gi:"gi.yatta.moe",sr:"sr.yatta.moe",tt:"ddragon.leagueoflegends.com",pe:"repoe-fork.github.io",dt:"cdn.cloudflare.steamstatic.com",pw:"cdn.jsdelivr.net",ru:"cdn.jsdelivr.net",ww:"api-v2.encore.moe",fn:"fortnite-api.com",wa:"cdn.warframestat.us",lo:"ddragon.leagueoflegends.com",vl:"media.valorant-api.com",bs:"cdn.brawlify.com",pk:"cdn.jsdelivr.net"}[g];if(H){var l=document.createElement("link");l.rel="preconnect";l.href="https://"+H;document.head.appendChild(l)}
 window.RR_PRE={};K.forEach(function(k){if(X[k]){(RR_PRE[k]=fetch(X[k])).catch(function(){})}})})()</script>""".replace("__EXT2__", json.dumps(_ext, separators=(",", ":")))
     t = t.replace("<!--WEBHEAD-->", head)
     t = t.replace("</body>\n</html>", '<script>addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="IMG"&&!i._re&&/^(img|media)[/]/.test(i.getAttribute("src")||"")){i._re=1;setTimeout(function(){i.src=i.getAttribute("src")+"?r=1"},1500)}},true);if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>\n</body>\n</html>')
