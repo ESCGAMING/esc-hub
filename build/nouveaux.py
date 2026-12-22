@@ -1483,7 +1483,121 @@ def dota_stats():
     m = [[x["match_id"], x["start_time"], x["duration"], x.get("radiant_name") or "?", x.get("dire_name") or "?", x["radiant_score"], x["dire_score"], 1 if x["radiant_win"] else 0, (x.get("league_name") or "").strip()] for x in M if x.get("radiant_name") and x.get("dire_name")]
     return {"h": H, "i": I, "ti": ti, "m": m[:80]}
 
-SRC = {"dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---- Palworld (données : palstudio, GPL-3.0) ----
+def pal_carte(url, zone):
+    """dessine une carte en relief à partir des altitudes du jeu (aucune image du jeu n'est reprise)"""
+    from PIL import Image, ImageFilter
+    import io, base64
+    N = 2048; H = [None] * N
+    for ty in range(4):
+        L = [Image.open(io.BytesIO(brut(f"{url}/2/{tx}/{ty}.png"))).convert("RGB").load() for tx in range(4)]
+        for y in range(512): H[ty * 512 + y] = [p[0] * 512 + p[1] * 2 - 50000 for q in L for p in (q[x, y] for x in range(512))]
+    mer = -2150 if zone == "m" else None
+    lim = [(0, (212, 196, 142)), (500, (122, 160, 94)), (6500, (94, 136, 84)), (14500, (130, 122, 94)), (27000, (152, 146, 138)), (46000, (236, 240, 246))] if zone == "m" else [(-8000, (58, 74, 92)), (4000, (72, 110, 104)), (16000, (104, 138, 96)), (28000, (168, 156, 104)), (45000, (232, 222, 190))]
+    pal = {}
+    def col(h):
+        k = h // 100
+        if k not in pal:
+            for (a, c), (b, e) in zip(lim, lim[1:]):
+                if h < b: t = max(0, (h - a) / (b - a)); pal[k] = [c[i] + (e[i] - c[i]) * t for i in range(3)]; break
+            else: pal[k] = lim[-1][1]
+        return pal[k]
+    im = Image.new("RGB", (N, N)); o = im.load(); mk = Image.new("L", (N, N)); m = mk.load()
+    for y in range(N):
+        r, u, v = H[y], H[max(0, y - 1)], H[min(N - 1, y + 1)]
+        for x in range(N):
+            h = r[x]
+            if h == 0 or (mer is not None and h <= mer): continue
+            s = max(.62, min(1.35, 1 - (r[min(N - 1, x + 1)] - r[max(0, x - 1)] + v[x] - u[x]) / 2600)); c = col(h - (mer or 0)); o[x, y] = (min(255, int(c[0] * s)), min(255, int(c[1] * s)), min(255, int(c[2] * s))); m[x, y] = 255
+    mk = mk.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))  # retire les traits au bord des zones sans relief
+    fond = Image.composite(Image.new("RGB", (N, N), (52, 122, 160)), Image.new("RGB", (N, N), (24, 58, 92)), mk.filter(ImageFilter.GaussianBlur(16))); fond.paste(im, (0, 0), mk)
+    b = io.BytesIO(); fond.save(b, "WEBP", quality=82, method=6); return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+
+def palworld():
+    sha = js("https://api.github.com/repos/oMaN-Rod/palstudio/commits/main")["sha"]; o = ancien("pw")
+    if o.get("sha") == sha and all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("pwen", "pwo", "pwoen")): return o
+    R = f"https://raw.githubusercontent.com/oMaN-Rod/palstudio/{sha}/"; IMG = {x["path"].split("/")[-1][:-5] for x in js(f"https://api.github.com/repos/oMaN-Rod/palstudio/git/trees/{sha}?recursive=1")["tree"] if "lib/assets/img/" in x["path"] and x["path"].endswith(".webp")}
+    J = lambda f: js(R + "data/json/" + f + ".json"); F = "pals active_skills passive_skills items buildings technologies missions towers fast_travel_points relics elements work_suitability".split()
+    P, B, SK, PA, IT, BU, TE, MI, EL = (J(x) for x in ("pals", "breeding", "active_skills", "passive_skills", "items", "buildings", "technologies", "missions", "elements")); SK = {k.replace("EPalWazaID::", ""): v for k, v in SK.items()}; TX = {l: {f: J(f"l10n/{l}/{f}") for f in F} for l in ("fr", "en")}; T = {"fr": {}, "en": {}}
+    for l in TX: TX[l]["active_skills"] = {k.replace("EPalWazaID::", ""): v for k, v in TX[l]["active_skills"].items()}
+    O = {"fr": {}, "en": {}}
+    img = lambda n: (n or "").lower() if (n or "").lower() in IMG else ""; bas = {k.lower(): k for k in P}; ens = lambda D: list(D.values()) if isinstance(D, dict) else D
+    def tx(l, f, k):
+        z = TX[l][f].get(k) or TX["en"][f].get(k) or {}; n = lambda s: re.sub(r"<[^>]+>", "", s or "").replace("\r", "").strip(); return [n(z.get("localized_name")), n(z.get("description"))]
+    seul = {u["child"] for u in B["unique_combos"]}; form = set(B["child_to_parents_formula"]); nb = {}; pals = []
+    for k, b in sorted(B["pal_info"].items(), key=lambda x: (P[bas[x[0].lower()]]["pal_deck_index"], x[0].count("_"), x[0])):
+        g = bas[k.lower()]; p = P[g]; i = p["pal_deck_index"]
+        if i > 0: nb[i] = nb.get(i, 0) + 1
+        pals.append({"id": k, "n": i, "sx": "" if i < 1 or nb[i] == 1 else chr(64 + nb[i]), "e": p["element_types"], "z": p["size"], "r": p["rarity"], "s": [p["scaling"][x] for x in ("hp", "attack", "defense")], "w": {a: v for a, v in p["work_suitability"].items() if v}, "nt": 1 if p["nocturnal"] else 0, "ft": p["food_amount"], "cr": b["combi_rank"], "f": 1 if k in form else 0, "ig": 1 if b["ignore_combi"] else 0, "m": p["male_probability"], "sk": sorted(([v, a] for a, v in p["skill_set"].items() if a in SK), key=lambda x: x[0]), "ps": [x for x in p["passive_skills"] if x in PA], "sp": [p["run_speed"], p["ride_sprint_speed"], p["transport_speed"]], "pr": p["price"], "st": p["stamina"], "c": 1 if k.lower() in IMG else 0})
+        for l in T: T[l].setdefault("p", {})[k] = tx(l, "pals", g)
+    # la règle de reproduction du site est comparée à la table complète du jeu
+    cr = {p["id"]: p["cr"] for p in pals}; pool = sorted(cr[k] for k in form); par = {cr[k]: k for k in form}
+    import bisect
+    def enfant(a, b):
+        m = (cr[a] + cr[b] + 1) // 2; i = bisect.bisect_left(pool, m); c = pool[max(0, i - 1):i + 1]; return par[min(c, key=lambda r: (abs(r - m), -r))]
+    faux = sum(enfant(x["parent_a"], x["parent_b"]) != c for c, L in B["child_to_parents_formula"].items() for x in L); assert faux == 0 and len(par) == len(form), f"règle de reproduction : {faux} écarts"
+    uniq = [[u["parent_a"], u["parent_b"], u["child"], (u["parent_a_gender"] or "")[:1], (u["parent_b_gender"] or "")[:1]] for u in B["unique_combos"]]
+    used = {a for p in pals for _, a in p["sk"]}; sk = {}
+    for k, v in SK.items():
+        n = tx("fr", "active_skills", k)
+        if k in used or (n[0] and v["power"] and "Unique" not in k): sk[k] = [v["element"], v["type"], v["power"], v["cool_time"]]; [T[l].setdefault("k", {}).__setitem__(k, tx(l, "active_skills", k)) for l in T]
+    pa = {}
+    for k, v in PA.items():
+        if (v["add_pal"] or v["add_rare_pal"] or any(k in p["ps"] for p in pals)) and not v["disabled"]: pa[k] = [v["rank"], 1 if v["add_pal"] or v["add_rare_pal"] else 0, 1 if v["add_rare_pal"] and not v["add_pal"] else 0, sorted({e["type"] for e in v["effects"]})]; [T[l].setdefault("a", {}).__setitem__(k, tx(l, "passive_skills", k)) for l in T]
+    for l in T: T[l]["e"] = {k: tx(l, "elements", k)[0] for k in EL}; T[l]["w"] = {k: tx(l, "work_suitability", k)[0] for k in P["Anubis"]["work_suitability"]}; T[l]["t"] = {k: tx(l, "towers", k)[0] for k in J("towers")}; T[l]["r"] = {k: tx(l, "relics", k) for k in TX["fr"]["relics"]}
+    # --- carte : [type, x, y, zone, info…] en pixels sur 2048
+    def pt(v):
+        x, y = v.get("x"), v.get("y")
+        if x is None: return None
+        if x > 349400 or (347351 <= x and y < -476400): cm = 341797 / 2048; q = [(y + 818197) / cm, (689148.5 - x) / cm, 1]
+        else: cm = 1448800 / 2048; q = [(y + 724400) / cm, (349400 - x) / cm, 0]
+        return [round(q[0], 1), round(q[1], 1), q[2], round((y - 157935) / 459), round((x + 123930) / 459)] if 0 <= q[0] <= 2048 and 0 <= q[1] <= 2048 else None
+    M = []; add = lambda t, v, *z: (lambda q: M.append([t, *q, *z]) if q else None)(pt(v)); ids = {p["id"].lower(): p["id"] for p in pals}
+    for v in ens(J("bosses")):
+        c = re.sub(r"(?i)^boss_", "", v.get("character_id") or v.get("pal") or "").lower()
+        if c in ids and v["spawn_type"] in ("alpha", "boss", "predator"): add("x" if v["spawn_type"] == "predator" else "a", v, ids[c], v.get("level") or 0)
+        elif v["spawn_type"] == "bounty": add("b", v, "", v.get("level") or 0)
+    for k, v in J("towers").items(): add("t", v, k)
+    for k, v in J("fast_travel_points").items():
+        if "Tower" not in v["class"] or tx("fr", "fast_travel_points", k)[0]: add("f", v, k); [T[l].setdefault("f", {}).__setitem__(k, tx(l, "fast_travel_points", k)[0]) for l in T]
+    for v in J("dungeons").values(): add("d", v)
+    for v in J("effigies").values(): add("e", v)
+    for v in ens(J("relics")):
+        if v.get("relic_type") != "capture_power": add("r", v, v.get("relic_type") or "")
+    for v in ens(J("kinship_peach")): add("p", v)
+    for v in ens(J("camps")): add("c", v)
+    mi = o.get("mi") or [pal_carte(R + "ps-ui/static/maps/dem/mainmap", "m"), pal_carte(R + "ps-ui/static/maps/dem/tree", "t")]
+    mis = []
+    for k, v in MI.items():
+        n = tx("fr", "missions", k)
+        if not n[0]: continue
+        mis.append([k, 1 if v["quest_type"].endswith("Main") else 0, (v.get("rewards") or {}).get("exp") or 0, [[x["id"], x["count"]] for x in (v.get("rewards") or {}).get("items") or []]]); [O[l].setdefault("m", {}).__setitem__(k, tx(l, "missions", k)) for l in O]
+    # --- objets, constructions, technologies
+    it = []; vus = {}
+    for k, v in sorted(IT.items(), key=lambda x: x[1]["sort_id"]):
+        n = tx("fr", "items", k)
+        if v["disabled"] or not n[0] or v["type_a"] in ("Blueprint", "None") or not img(v.get("icon")) or re.fullmatch(r"(?i)en.text|-", n[0]): continue
+        cle = (n[0], v["type_b"], v["rarity"])
+        if cle in vus: continue
+        vus[cle] = 1; it.append([k, v["type_a"], v["type_b"], v["rarity"], v["weight"], v["price"], img(v.get("icon")), v.get("damage") or 0, v.get("defense") or 0, (v.get("dynamic") or {}).get("durability") or 0, v["max_stack_count"]]); [O[l].setdefault("i", {}).__setitem__(k, tx(l, "items", k)) for l in O]
+    bu = []
+    for k, v in BU.items():
+        n = tx("fr", "buildings", k)
+        if not n[0] or not v["materials"] or not img(v.get("icon")): continue
+        bu.append([k, v["type_a"], v["rank"], [[x["id"], x["count"]] for x in v["materials"]], v["required_build_work_amount"], img(v.get("icon")), v["hp"], 1 if v["required_energy_type"] not in ("None", "") else 0]); [O[l].setdefault("b", {}).__setitem__(k, tx(l, "buildings", k)) for l in O]
+    for k in {x[0] for b in bu for x in b[3]} | {x[0] for m in mis for x in m[3]}:  # matériaux cités
+        if k in IT and k not in O["fr"]["i"]: [O[l]["i"].__setitem__(k, tx(l, "items", k)) for l in O]
+    ico = {k: img(IT[k].get("icon")) for k in O["fr"]["i"] if k in IT}; te = []
+    for k, v in TE.items():
+        n = tx("fr", "technologies", k)
+        if n[0]: te.append([k, v["level_cap"], v["cost"], 1 if v["is_boss_technology"] else 0, img(v.get("icon"))]); [O[l].setdefault("t", {}).__setitem__(k, tx(l, "technologies", k)) for l in O]
+    te.sort(key=lambda x: (x[1], x[3])); ex = [[int(k), v["NextEXP"], v["TotalEXP"], v["PalNextEXP"], v["PalTotalEXP"]] for k, v in J("exp").items()]
+    assert len(pals) > 250 and len(M) > 500 and len(it) > 700 and len(te) > 400, f"incomplet {len(pals)} {len(M)} {len(it)} {len(te)}"
+    W = lambda n, d: json.dump(d, open(os.path.join(C, f"jeux_{n}.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    W("pwen", T["en"]); W("pwo", {"i": it, "b": bu, "t": te, "m": mis, "x": ex, "ic": {k: v for k, v in ico.items() if v}, "T": O["fr"]}); W("pwoen", O["en"])
+    return {"sha": sha, "p": pals, "u": uniq, "k": sk, "a": pa, "m": M, "e": {k: v["color"] for k, v in EL.items()}, "mi": mi, "T": T["fr"]}
+
+SRC = {"pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1497,6 +1611,7 @@ def main(force=(), seuls=()):
         if k == "ar" and not any("rc" in i for i in ancien("ar").get("items") or []): vieux = True
         if k == "pe" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("peen", "pet", "peten", "pem", "pemen")): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
+        if k == "pw" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("pwen", "pwo", "pwoen")): vieux = True
         if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
