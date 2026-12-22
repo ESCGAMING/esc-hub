@@ -7,7 +7,7 @@
 #   LoL      : Data Dragon (données officielles de Riot)
 #   Brawl    : api.brawlapi.com (Brawlify)
 #   CoD      : codmunity.gg (llms-full.txt publié pour les assistants, classements et pages d'armes autorisées par son robots.txt)
-import base64, html, io, json, os, re, sys, time, urllib.request, zipfile
+import base64, html, io, json, os, re, sys, time, urllib.parse, urllib.request, zipfile
 
 B = os.path.dirname(os.path.abspath(__file__))
 # IPv4 d'abord : quand l'IPv6 de la box ne répond pas, Python attendait 60 s à chaque requête
@@ -292,6 +292,179 @@ def lol():
     return {"v": v, "champs": CH, "items": IT}
 
 # ---------------- Brawl Stars ----------------
+# textes et valeurs officiels du jeu (français et anglais), complétés par le wiki pour les dégâts, portées et recharges
+BSREPO = "tailsjs/brawl-stars-assets"
+BSLAB = {"Damage": "Dégâts", "Health": "Santé", "Heal": "Soins", "Healing": "Soins", "Damage per bullet": "Dégâts par balle", "Damage per dynamite": "Dégâts par dynamite", "Damage per punch": "Dégâts par coup de poing",
+ "Damage per rocket": "Dégâts par roquette", "Fire damage": "Dégâts du feu", "Damage per shell": "Dégâts par plomb", "Damage per second": "Dégâts par seconde", "Damage per arrow": "Dégâts par flèche", "Damage per mine": "Dégâts par mine",
+ "Damage per dagger": "Dégâts par dague", "Poison Damage": "Dégâts du poison", "Damage on hit": "Dégâts à l’impact", "Damage per swing": "Dégâts par coup", "Damage per beam": "Dégâts par rayon", "Damage per tick": "Dégâts par impulsion",
+ "Supercharged Damage": "Dégâts surchargés", "Damage per drone": "Dégâts par drone", "Minimum damage": "Dégâts minimum", "Damage to special targets": "Dégâts aux cibles spéciales", "Damage per flame": "Dégâts par flamme",
+ "Damage / Heal per second": "Dégâts / soins par seconde", "Damage / Heal": "Dégâts / soins", "Heal per punch": "Soins par coup de poing", "Bounce Damage": "Dégâts du rebond", "Damage per sound wave": "Dégâts par onde",
+ "Stage 1 damage": "Dégâts, niveau de rage 1", "Stage 2 damage": "Dégâts, niveau de rage 2", "Stage 3 damage": "Dégâts, niveau de rage 3", "Health per rat": "Santé par rat", "Damage per rat": "Dégâts par rat", "Kick Damage": "Dégâts du coup de pied",
+ "Shoe Damage": "Dégâts de la chaussure", "Small Egg": "Petit œuf", "Medium Egg": "Œuf moyen", "Large Egg": "Gros œuf", "Big Egg Health": "Santé du gros œuf", "Hatchling Health": "Santé des larves", "Hatchling Dmg": "Dégâts des larves",
+ "Damage on landing": "Dégâts à l’atterrissage", "Landing Damage": "Dégâts à l’atterrissage", "Damage at min. range": "Dégâts à courte portée", "Damage at max range": "Dégâts à portée max", "Damage at max. range": "Dégâts à portée max",
+ "Damage at close range": "Dégâts de près", "Counterattack damage": "Dégâts de la contre-attaque", "Damage per bell": "Dégâts par clochette", "Damage per mushroom": "Dégâts par champignon", "post damage": "Dégâts du poteau", "Dash damage": "Dégâts de la ruée",
+ "Dash Damage": "Dégâts de la ruée", "Cocoon Health": "Santé du cocon", "Min. Damage": "Dégâts minimum", "Min. damage": "Dégâts minimum", "Max. Damage": "Dégâts maximum", "Max. damage": "Dégâts maximum", "Maximum damage": "Dégâts maximum",
+ "Damage per projectile": "Dégâts par projectile", "Healing per second": "Soins par seconde", "Heal per second": "Soins par seconde", "Dmg/Heal": "Dégâts / soins", "Dmg per second": "Dégâts par seconde", "Damage at Stage 1": "Dégâts au palier 1",
+ "Damage at Stage 2": "Dégâts au palier 2", "Max. damage at Stage 1/2": "Dégâts max, paliers 1 et 2", "Max. damage at Stage 3": "Dégâts max, palier 3", "Main Damage": "Dégâts au centre", "Sides Damage": "Dégâts sur les côtés",
+ "Min. bonus dmg": "Dégâts bonus minimum", "Special target/Max. bonus dmg": "Dégâts bonus maximum", "Empowered Attack Damage": "Dégâts de l’attaque renforcée", "Explosion Damage": "Dégâts de l’explosion", "After 1st bounce": "Après 1 rebond",
+ "After 2nd bounce": "Après 2 rebonds", "Bear Health": "Santé de l’ours", "Bear Damage": "Dégâts de l’ours", "Damage and Healing": "Dégâts et soins", "Damage per blade at min. range": "Dégâts par lame, de près", "Damage per blade at max. range": "Dégâts par lame, de loin",
+ "Split Damage": "Dégâts après division", "Split damage": "Dégâts après division", "Base Health": "Santé de la base", "Porter Health": "Santé du robo-porteur", "Porter Dmg": "Dégâts du robo-porteur", "Damage per snowball": "Dégâts par boule de neige",
+ "Damage per orb": "Dégâts par orbe", "Damage per snow cone": "Dégâts par glace", "Damage per coin": "Dégâts par pièce", "Damage per banknote at min. range": "Dégâts par billet, de près", "Damage per banknote at max. range": "Dégâts par billet, de loin",
+ "Damage per bolt": "Dégâts par tir", "Mecha damage per bolt": "Dégâts par tir du méca", "Mecha Health": "Santé du méca", "Mecha Super Damage": "Dégâts du super du méca", "Mecha Damage Landing": "Dégâts du méca à l’atterrissage", "Damage per jewel": "Dégâts par bijou",
+ "Clone Health": "Santé du clone", "Damage per paint blob": "Dégâts par tache", "Damage per balloon": "Dégâts par ballon", "Shield Health": "Points du bouclier", "Heal per spirit": "Soins par esprit", "Damage per torpedo": "Dégâts par torpille",
+ "Damage per explosion": "Dégâts par explosion", "Lawrie Health": "Santé de Lawrie", "Lawrie Damage": "Dégâts de Lawrie", "Attached damage": "Dégâts une fois accroché", "Damage over time": "Dégâts sur la durée", "Damage per note": "Dégâts par note",
+ "Damage per stone": "Dégâts par caillou", "Driller damage per second": "Dégâts de la foreuse par seconde", "Underground/Destination damage": "Dégâts sous terre et à l’arrivée", "Slash Damage": "Dégâts du coup de lame", "Damage per slice": "Dégâts par coup de lame",
+ "Damage on the ground": "Dégâts au sol", "Damage while throwing maces": "Dégâts au lancer des masses", "Damage while retrieving maces": "Dégâts au retour des masses", "1st Explosion": "1re explosion", "2nd Explosion": "2e explosion", "3rd Explosion": "3e explosion",
+ "Dmg in work mode": "Dégâts en mode travail", "Dmg in party mode": "Dégâts en mode fête", "Heal in party mode": "Soins en mode fête", "Outer Edge Damage per second": "Dégâts au bord, par seconde", "Mark Damage": "Dégâts de la marque", "Sandal Damage": "Dégâts de la sandale",
+ "Tambourine Damage": "Dégâts du tambourin", "Wind Damage": "Dégâts du vent", "Returning damage": "Dégâts au retour", "Initial damage": "Dégâts au premier contact", "Jar Damage": "Dégâts de la jarre", "Snake Damage": "Dégâts du serpent", "Snake Health": "Santé du serpent",
+ "Jar Poison Damage": "Poison de la jarre", "Snake Poison Damage": "Poison du serpent", "Melee Damage": "Dégâts au corps à corps", "Dash/Ranged Damage": "Dégâts en ruée et à distance", "Damage per spike": "Dégâts par épine", "Damage per grenade": "Dégâts par grenade",
+ "Damage per card": "Dégâts par carte", "Spray Damage": "Dégâts des éclats", "Fire Damage": "Dégâts du feu", "Head Health": "Santé de la tête", "Head Damage": "Dégâts de la tête", "Damage per laser": "Dégâts par laser", "Damage per firework": "Dégâts par fusée",
+ "Damage per blob": "Dégâts par boule", "Damage per punch with Knuckle Busters": "Dégâts par coup, avec poings", "Damage per punch without Knuckle Busters": "Dégâts par coup, sans poings", "Damage while throwing Knuckle Busters": "Dégâts au lancer des poings",
+ "Damage while retrieving Knuckle Busters": "Dégâts au retour des poings", "Minimum damage per cookie": "Dégâts minimum par cookie", "Maximum damage per cookie": "Dégâts maximum par cookie", "Center Hug Damage": "Dégâts au centre", "Center Damage": "Dégâts au centre",
+ "Edge Damage": "Dégâts au bord", "Damage per ant": "Dégâts par fourmi", "Last Ammo Damage": "Dégâts de la dernière balle", "Pickup Shell Damage": "Dégâts des douilles ramassées", "Bomb Damage": "Dégâts de la bombe", "Strike Damage": "Dégâts de la frappe",
+ "Sword Damage": "Dégâts de l’épée", "Shield Health on herself": "Bouclier sur elle-même", "Shield Health on allies": "Bouclier sur les alliés", "Max Self Shield": "Bouclier maximum", "Bonus damage per moth": "Dégâts bonus par papillon",
+ "Damage (Clyde)": "Dégâts (Clyde)", "Damage (geisha)": "Dégâts (geisha)", "Strike Spot Damage (geisha)": "Dégâts au point de frappe (geisha)", "Damage at close range (ninja)": "Dégâts de près (ninja)", "Damage at max. range (ninja)": "Dégâts à portée max (ninja)", "Candy Popper damage": "Dégâts de Candy Popper", "Jawbreaker damage": "Dégâts de Jawbreaker", "Salmiakki damage per second": "Salmiakki, dégâts par seconde", "Pop Rocks damage per second": "Pop Rocks, dégâts par seconde", "Strong Mint heal per second": "Strong Mint, soins par seconde", "Damage per grenade (Bonnie)": "Dégâts par grenade (Bonnie)", "Bonnie Health": "Santé de Bonnie", "Heal (from Bonnie)": "Soins (Bonnie)"}
+BSMODES = {"Gem Grab": "Gem Grab", "Brawl Ball": "Brawl Ball", "Knockout": "Knockout", "Bounty": "Bounty", "Heist": "Heist", "Hot Zone": "Hot Zone", "Showdown": "Solo Showdown", "Duo Showdown": "Duo Showdown", "Duels": "Duels", "Wipeout": "Wipeout", "Brawl Hockey": "Brawl Hockey", "Brawl Arena": "Brawl Arena"}
+
+def _bswiki(T):
+    out = {}
+    for i in range(0, len(T), 40):
+        j = js("https://brawlstars.fandom.com/api.php?" + urllib.parse.urlencode({"action": "query", "prop": "revisions", "rvslots": "main", "rvprop": "content", "format": "json", "formatversion": 2, "redirects": 1, "titles": "|".join(T[i:i + 40])}))["query"]
+        P = {p["title"]: p["revisions"][0]["slots"]["main"]["content"] for p in j["pages"] if p.get("revisions")}
+        for k in ("redirects", "normalized"):
+            for x in j.get(k, []):
+                if x["to"] in P: P[x["from"]] = P[x["to"]]
+        out.update(P)
+    return out
+
+def bsofficiel(BR, GM, MP, ancien):
+    """Complète les données Brawlify ; renvoie aussi les textes anglais."""
+    import csv, difflib, io
+    try: ver = sorted((x["name"] for x in js(f"https://api.github.com/repos/{BSREPO}/contents/") if re.fullmatch(r"\d+\.\d+(\.\d+)?", x["name"])), key=lambda v: [int(y) for y in v.split(".")])[-1]
+    except Exception:
+        ver = ancien
+        if not ver: raise
+    def tab(f): return list(csv.reader(io.StringIO(raw(f"https://raw.githubusercontent.com/{BSREPO}/master/{ver}/{f}").decode("utf-8-sig"))))
+    tx = lambda f: {x[0]: x[1] for x in tab(f)[1:] if len(x) > 1}
+    def cs(f): r = tab("csv_logic/" + f); return [dict(zip(r[0], x)) for x in r[2:]]
+    en, fr, cards, ch = tx("localization/texts.csv"), tx("localization/fr.csv"), cs("cards.csv"), cs("characters.csv")
+    W = _bswiki([b["n"] for b in BR] + list(BSMODES))
+    up = lambda s: re.sub(r"[^A-Z0-9]", "", (s or "").upper())
+    net = lambda s: re.sub(r"\s+", " ", re.sub(r"</?c[0-9a-f]*>", "", (s or "").replace("\\n", " ").replace("\\q", '"'))).replace("\u00a0", " ").strip()
+    def titre(s):
+        s = net(s); return s[:1].upper() + s[1:].lower() if s.upper() == s else s
+    H = {}
+    for c in ch:
+        if c.get("Type") == "Hero" and c.get("Disabled", "").lower() != "true": H.setdefault(up(en.get(c["TID"])), c)
+    FRN = {}
+    for b in BR:
+        c = H.get(up(b["n"])); f = net(fr.get(c["TID"])) if c else ""
+        # majuscule à chaque mot du nom, y compris après une apostrophe ou un tiret
+        FRN[b["n"]] = b["n"] if not f or up(f) == up(b["n"]) else re.sub(r"[^\W\d_]+", lambda m: m[0][:1].upper() + m[0][1:].lower(), f).replace("'J", "'j")
+    def noms(s):  # les noms propres retrouvent leur majuscule dans les titres
+        for e, f in FRN.items():
+            for x in {e, f}:
+                if len(x) > 2: s = re.sub(r"(?<!\w)" + re.escape(x) + r"(?!\w)", x, s, flags=re.I)
+        return s
+    nq = lambda s: re.sub(r"\s+", " ", net(s).replace("’", "'")).lower().rstrip(".! ")
+    PH = r"<(?!/?c[0-9a-f]*>)([^>]+)>"
+    EN, manque = {}, []
+    def desc(tid, Q):
+        t, f = en.get(tid + "_DESC"), fr.get(tid + "_DESC")
+        if not t or not f: return None, None
+        P = re.findall(PH, t)
+        if not P: return net(f), net(t)
+        mk = nq(re.sub(PH, "§", t)); D = r"\d[\d.,]*"; val = None
+        for x in Q:
+            m = re.fullmatch(re.escape(mk).replace("§", "(" + D + ")"), x)
+            if m: val = list(m.groups()); break
+        if val is None and Q:
+            r, x = max((difflib.SequenceMatcher(None, re.sub(D, "§", re.sub(r"\+?§", "§", x)), re.sub(D, "§", mk)).ratio(), x) for x in Q)
+            toks, nums = re.findall("§|" + D, mk), re.findall(D, x)
+            if r > .6 and len(toks) == len(nums) and all(a == "§" or a == b for a, b in zip(toks, nums)): val = [b for a, b in zip(toks, nums) if a == "§"]
+        if val is None: manque.append(tid); return None, None
+        V = dict(zip(P, (v.rstrip(".,") for v in val)))
+        if set(re.findall(PH, f)) - set(V): manque.append(tid); return None, net(re.sub(PH, lambda m: V[m[1]], t))
+        return net(re.sub(PH, lambda m: V[m[1]].replace(".", ","), f)), net(re.sub(PH, lambda m: V[m[1]], t))
+    num = lambda s: (lambda m: float(m[0]) if m else None)(re.match(r"\s*\d+(\.\d+)?", s or ""))
+    for b in BR:
+        h = H.get(up(b["n"])); w = W.get(b["n"], ""); e = b["e"] = b["n"]; b["n"] = FRN[e]
+        if not h: continue
+        K = [c for c in cards if c["Target"] == h["Name"] and c["Disabled"].lower() != "true"]
+        q = [nq(re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", x)) for x in re.findall(r"\{\{Quote\|(.*?)\}\}", w, re.S)]
+        cd = [(lambda m: float(m[1]) if m else None)(re.search(r"cooldown: (\d+(?:\.\d+)?)", x)) for x in q]
+        q = [re.sub(r"\.? ?cooldown: [\d.]+ sec\w*", "", re.sub(r"<br ?/?>", " ", x)).rstrip(".! ") for x in q]; q = [re.sub(r"\s+", " ", x) for x in q]
+        I = {}
+        m = re.search(r"\{\{\w+[_ ]Infobox(.*?)\n?\}\}\s*\n", w, re.S)
+        if m: I = dict((lambda y: (y[0].strip(), y[2].strip()))(x.partition("=")) for x in re.split(r"\|(?=[A-Za-z0-9 ]+=)", m[1]) if "=" in x)
+        if "Health1" in I:  # Kaze : deux formes, chacune avec ses valeurs
+            I.update({"AttackRange": I.get("AttackRange1", ""), "Reload": I.get("Reload1", ""), "AttackLabel": "Damage (geisha)", "Attack": I.get("Attack1", ""), "AttackLabel2": "Strike Spot Damage (geisha)", "Attack2": I.get("Attack12", ""), "AttackLabel3": "Damage at close range (ninja)", "Attack3": I.get("Attack2", ""), "AttackLabel4": "Damage at max. range (ninja)", "Attack4": I.get("Attack22", "")})
+        b["h"], b["v"] = int(h["Hitpoints"] or 0), int(h["Speed"] or 0)
+        b["ro"] = [int(h.get(k) or 0) for k in ("OffenseRating", "DefenseRating", "UtilityRating")]
+        d_fr, d_en = net(fr.get(h["TID"] + "_DESC")), net(en.get(h["TID"] + "_DESC")); E = {"d": d_en or b["d"]}; b["d"] = d_fr or b["d"]
+        for k, o in (("AttackRange", "pt"), ("Reload", "rl")):
+            v = num(I.get(k))
+            if v is not None and "after" not in I[k].split("<br")[0]: b[o] = v
+        def vals(k):
+            R = []
+            for i in ("", "2", "3", "4", "5"):
+                l, v = I.get(k + "Label" + i, "").strip().rstrip("."), I.get(k + i, "").replace(",", "")
+                if re.fullmatch(r"\d+", v) and l: R.append([int(v), BSLAB.get(l, l), l])
+            return R
+        b["av"], b["sv"] = [x[:2] for x in vals("Attack")], [x[:2] for x in vals("Super")]
+        E["al"], E["sl"] = [x[2] for x in vals("Attack")], [x[2] for x in vals("Super")]
+        n = re.match(r"\s*(\d+)\s*(<br|$)", I.get("AttackBullets", "")); 
+        if n and int(n[1]) > 1: b["np"] = int(n[1])
+        old = {up(x["n"]): x for x in b["sp"] + b["ga"]}; b["sp"], b["ga"], E["sp"], E["ga"] = [], [], [], []
+        for c in K:
+            t, nf, ne = c["MetaType"], noms(titre(fr.get(c["TID"]))), noms(titre(en.get(c["TID"])))
+            if t not in "23456" or not ne: continue
+            df, de = desc(c["TID"], q)
+            if t in "45":
+                k = "sp" if t == "4" else "ga"; o = old.get(up(ne), {}); x = {"n": nf or ne, "d": df or "", "img": o.get("img")}
+                if t == "5":
+                    r = num(I.get("Gadget%dCooldown" % (len(b["ga"]) + 1)))
+                    if r and up(I.get("Gadget%dName" % (len(b["ga"]) + 1))) == up(ne): x["cd"] = r
+                b[k].append(x); E[k].append([ne, de or ""])
+            elif t == "6":
+                b["hc"] = {"n": nf or ne, "d": df or "", "b": [int(h.get("Overcharge" + z + "Percent") or 0) for z in ("Damage", "Speed", "Shield")]}; E["hc"] = [ne, de or ""]
+            else:
+                k = "a" if t == "2" else "s"; b[k] = [nf or ne, df or ""]; E[k] = [ne, de or ""]
+        b["bf"] = 1 if any(c["MetaType"] == "13" for c in K) else 0
+        EN[str(b["id"])] = E
+    GT = {}
+    for g in cs("game_mode_variations.csv"): GT.setdefault(up(en.get(g["TID"])), g)
+    TE = {}
+    for k, v in en.items(): TE.setdefault(up(v), k)
+    for g in GM:
+        g["e"] = g["n"]; g["ed"] = g["d"]; x = GT.get(up(g["n"])); k = x["TID"] if x else TE.get(up(g["n"]))
+        if k and fr.get(k): g["f"] = titre(fr[k])
+        if x and fr.get(x["IntroDescText"]): g["d"] = net(fr[x["IntroDescText"]])
+        g.pop("tut", None)
+    for w, g in BSMODES.items():
+        s = re.search(r"==\s*Useful Brawlers\s*==(.*?)\n==[^=]", W.get(w, "") + "\n==x", re.S)
+        if not s: continue
+        ok = {b["e"].upper(): b["id"] for b in BR}; L = []
+        for l in s[1].split("\n"):
+            if not re.match(r"^[:*]+\s*'''", l): continue
+            for z in re.findall(r"\[\[([^\]|]+)", l.split("''':")[0] if "''':" in l else l.split(":", 2)[1] if l.startswith(":") else l[:160]):
+                i = ok.get(z.upper())
+                if i and i not in L: L.append(i)
+        for m in GM:
+            if m["n"] == g and L: m["ok"] = L
+    LT = {}
+    for l in cs("locations.csv"): LT.setdefault(up(en.get(l["TID"])), l["TID"])
+    for m in MP:
+        t = LT.get(up(m["n"]))
+        if t and fr.get(t) and up(fr[t]) != up(m["n"]): m["f"] = titre(fr[t])
+    GE = []
+    for g in cs("gear_boosts.csv"):
+        if not g.get("TID"): continue
+        f = lambda T: re.sub(r"<NUM>", str(int(g["ModifierValue"]) // 20 if g["Name"] == "Vision" else g["ModifierValue"]), net(T.get(g["InfoTID"])))
+        GE.append({"k": g["Name"], "r": g["Rarity"], "n": noms(titre(fr.get(g["TID"]))), "d": f(fr), "en": noms(titre(en.get(g["TID"]))), "ed": f(en)})
+    print("  brawl stars", ver, "| valeurs introuvables :", len(manque), manque[:8])
+    return ver, GE, EN
+
 def brawl():
     A = "https://api.brawlapi.com/v1/"
     br = js(A + "brawlers")["list"]
@@ -318,7 +491,13 @@ def brawl():
     with ThreadPoolExecutor(10) as ex:
         for x, a in zip(PW, ex.map(absente, PW)):
             if a: x["img"] = None
-    return {"brawlers": BR, "modes": GM, "maps": MP, "icv": 1}
+    # les gadgets et pouvoirs sans image chez Brawlify gardent leur texte
+    p = os.path.join(C, "jeux_bs.json"); ancien = ""
+    if os.path.exists(p):
+        m = re.search(r'"ver":"([\d.]+)"', open(p, encoding="utf-8").read()); ancien = m[1] if m else ""
+    ver, GE, EN = bsofficiel(BR, GM, MP, ancien)
+    json.dump(EN, open(os.path.join(C, "jeux_bsen.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    return {"brawlers": BR, "modes": GM, "maps": MP, "gears": GE, "ver": ver, "icv": 3}
 
 
 # ---------------- Call of Duty : MW4 et Warzone (CODMunity) ----------------
@@ -421,7 +600,7 @@ def main(force=False):
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
         tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo", "bs") and os.path.exists(p) else ""  # copie d'avant un changement de format
-        vieux = bool(tx) and ((k == "bs" and '"icv":1' not in tx) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
+        vieux = bool(tx) and ((k == "bs" and ('"icv":3' not in tx or not os.path.exists(os.path.join(C, "jeux_bsen.json")))) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
         if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:
