@@ -314,6 +314,25 @@ def lol():
     except Exception: ei = {}
     for i in IT: i["en"] = (ei.get(i["id"]) or {}).get("name") or i["n"]
     IT.sort(key=lambda i: (-i["g"], i["n"]))
+    # skins, runes et sorts d'invocateur : fichier à part
+    CD = "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/"
+    sf, se = js(CD + "fr_fr/v1/skins.json"), js(CD + "default/v1/skins.json"); cle = {int(c["key"]): c["id"] for c in full.values()}
+    RA = {"kRare": "r", "kEpic": "e", "kLegendary": "l", "kMythic": "m", "kUltimate": "u", "kExalted": "x", "kTranscendent": "t"}; SK = []
+    for k, s in sf.items():
+        i = int(k)
+        if s.get("isBase") or i // 1000 not in cle: continue
+        x = {"i": i, "c": cle[i // 1000], "n": s["name"].strip(), "e": ((se.get(k) or {}).get("name") or s["name"]).strip(), "r": RA.get(s.get("rarity"), "n"), "k": [y["id"] for y in s.get("skinLines") or []]}
+        if s.get("isLegacy"): x["g"] = 1
+        if s.get("chromas"): x["h"] = [y["id"] for y in s["chromas"]]
+        SK.append(x)
+    if len(SK) < 1000: raise ValueError("skins LoL incomplets")
+    li, le = js(CD + "fr_fr/v1/skinlines.json"), {x["id"]: x["name"] for x in js(CD + "default/v1/skinlines.json")}; vu = {k for x in SK for k in x["k"]}
+    pf, pe = {x["id"]: x for x in js(CD + "fr_fr/v1/perks.json")}, {x["id"]: x["name"] for x in js(CD + "default/v1/perks.json")}; sy = js(CD + "fr_fr/v1/perkstyles.json")["styles"]; sye = {x["id"]: x["name"] for x in js(CD + "default/v1/perkstyles.json")["styles"]}
+    ico = lambda p: p.split("assets/v1/")[-1]; per = lambda i: {"n": pf[i]["name"], "e": pe.get(i) or pf[i]["name"], "d": txt(pf[i].get("shortDesc") or pf[i].get("longDesc") or ""), "i": ico(pf[i]["iconPath"])}
+    RU = [{"id": s["id"], "n": s["name"], "e": sye.get(s["id"]) or s["name"], "i": ico(s["iconPath"]), "ok": s.get("allowedSubStyles") or None, "s": [[per(p) for p in z["perks"]] for z in s["slots"] if z["type"] != "kStatMod"]} for s in sy]
+    so, soe = js(D + "data/fr_FR/summoner.json")["data"], js(D + "data/en_US/summoner.json")["data"]
+    ZZ = [{"n": x["name"], "e": soe[k]["name"], "d": txt(x["description"]), "cd": x["cooldownBurn"], "i": D + "img/spell/" + x["image"]["full"]} for k, x in so.items() if "CLASSIC" in x["modes"]]
+    json.dump({"s": SK, "l": {x["id"]: [x["name"], le.get(x["id"]) or x["name"]] for x in li if x["id"] in vu and x["name"]}, "r": RU, "m": [[per(p) for p in z["perks"]] for z in sy[0]["slots"] if z["type"] == "kStatMod"], "z": ZZ}, open(os.path.join(C, "jeux_los.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     return {"v": v, "champs": CH, "items": IT}
 
 # ---------------- Brawl Stars ----------------
@@ -625,7 +644,7 @@ def main(force=False):
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
         tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo", "bs") and os.path.exists(p) else ""  # copie d'avant un changement de format
-        vieux = bool(tx) and ((k == "bs" and ('"icv":3' not in tx or not os.path.exists(os.path.join(C, "jeux_bsen.json")))) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and ("<whitebold>" in tx or '"acts":' not in tx or not os.path.exists(os.path.join(C, "jeux_vas.json")))))
+        vieux = bool(tx) and ((k == "bs" and ('"icv":3' not in tx or not os.path.exists(os.path.join(C, "jeux_bsen.json")))) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "lo" and not os.path.exists(os.path.join(C, "jeux_los.json"))) or (k == "va" and ("<whitebold>" in tx or '"acts":' not in tx or not os.path.exists(os.path.join(C, "jeux_vas.json")))))
         if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:
