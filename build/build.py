@@ -166,7 +166,7 @@ js = "window.RR_DATA=" + _dump(_base) + """;window.RR_EXT=__EXT__;window.RR_TX={
 window.RR_LOAD=function(L,low){return Promise.all(L.filter(RR_WAIT).map(function(k){var P=RR_LOAD.p=RR_LOAD.p||{};return P[k]||(P[k]=fetch(RR_EXT[k],low?{priority:"low"}:{}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(t){RR_TX[k]=t;delete P[k]},function(e){delete P[k];throw e}))}))};
 (function(D){function z(o,k,id,x){var v,ok=0;Object.defineProperty(o,k,{enumerable:true,configurable:true,get:function(){if(!ok){if(RR_WAIT(x))return undefined;var e=document.getElementById(id);v=RR_TX[x]!==undefined?JSON.parse(RR_TX[x]):e?JSON.parse(e.textContent):null;if(e)e.remove();if(RR_TX[x])RR_TX[x]="";ok=1}return v},set:function(x){v=x;ok=1}})}
 """ + json.dumps(list(_lz)) + """.forEach(function(k){z(D,k,"d_"+k,k)});if(D.fn&&(RR_EXT.fncos||document.getElementById("d_fncos")))z(D.fn,"cos","d_fncos","fncos")})(window.RR_DATA);"""
-_ext = {}
+_ext, _gic = {}, {}
 if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
     import hashlib
     os.makedirs(os.path.join(WEB, "media"), exist_ok=True)
@@ -183,7 +183,37 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
         # nom fixe : une page gardée 10 minutes par un navigateur trouve toujours le fichier
         _ext[_k] = f"data/{_k}.json?v={hashlib.sha1(_t).hexdigest()[:10]}"
     bl = ""
-js = js.replace("__EXT__", json.dumps(_ext), 1)
+    # icône de chaque jeu pour le menu : évite de charger les données de tous les jeux juste pour les afficher
+    def _ic(k, f):
+        try:
+            v = f(json.load(open(os.path.join(WEB, "data", k + ".json"), encoding="utf-8")))
+            for g, s in (v if isinstance(v, dict) else {k: v}).items():
+                if s and len(s) < 1500: _gic[g] = s
+        except Exception as x: print("icône", k, ":", repr(x))
+    _by = lambda L, c, i="img": next(x[i] for x in L if c(x) and x.get(i))
+    _ic("g6", lambda d: _by(d["chars"], lambda c: c["n"] == "Lucia Caminos"))
+    _ic("mc", lambda d: d["pi"]["grass_block"])
+    _ic("gi", lambda d: "https://gi.yatta.moe/assets/UI/UI_AvatarIcon_PlayerGirl.png")
+    _ic("wa", lambda d: "https://cdn.warframestat.us/img/" + _by(d["f"], lambda c: c["n"] == "Excalibur", "i"))
+    _ic("mh", lambda d: _by(d["m"], lambda c: c.get("en") == "Rathalos", "i"))
+    _ic("dd", lambda d: _by(d["c"], lambda c: c.get("en") == "The Trapper", "i"))
+    _ic("pk", lambda d: "https://cdn.jsdelivr.net/gh/flibustier/pokemon-tcg-exchange@main/public/images/thumbnails/A1/94.webp")
+    _ic("rb", lambda d: _by(d["games"], lambda g: g["id"] == d["l"]["top"][0]))
+    _ic("ar", lambda d: _by(d["arcs"], lambda c: c["n"] == "Matriarch"))
+    _ic("ow", lambda d: _by(d["heroes"], lambda c: c["id"] == "tracer"))
+    _ic("dl", lambda d: _by(d["heroes"], lambda c: c["en"] == "Haze"))
+    _ic("cs", lambda d: _by(d["skins"], lambda c: "Karambit | Fade" in c["n"]))
+    _ic("va", lambda d: _by(d["agents"], lambda c: c["n"] == "Jett"))
+    _ic("lo", lambda d: _by(d["champs"], lambda c: c["id"] == "Ahri"))
+    _ic("bs", lambda d: _by(d["brawlers"], lambda c: c["n"] == "Shelly"))
+    def _cod(d):
+        w = {x["n"]: x.get("img") for x in reversed(list(d["weapons"].values()))}
+        m = next(x["n"] for x in d["mw"]["top"] if w.get(x["n"]))
+        return {"mw": w[m], "wz": next(w[x["n"]] for x in d["wz"]["top"] if x["n"] != m and w.get(x["n"]))}
+    _ic("cod", _cod)
+    import urllib.parse
+    _ic("hd", lambda d: "data:image/svg+xml," + urllib.parse.quote(_by(d["s"], lambda c: c["n"] == "Eagle 500kg Bomb", "i").replace("<svg ", '<svg style="background:#151a24" ', 1), safe=""))
+js = js.replace("__EXT__", json.dumps(_ext) + ";window.RR_GIC=" + json.dumps(_gic), 1)
 t = open(os.path.join(B, "objets.template.html"), encoding="utf-8").read()
 import datetime
 t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"))

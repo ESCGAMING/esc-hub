@@ -17,11 +17,19 @@ self.addEventListener("fetch", e => {
       catch (x) { return (await c.match("./")) || Response.error(); }
     })());
   } else if (/\/data\//.test(u.pathname)) {
-    // données des jeux : en ligne d'abord, dernière copie sans réseau
+    // données des jeux : l'adresse porte l'empreinte du contenu (?v=). Même empreinte que la copie : pas de téléchargement.
+    // La copie n'est marquée avec son empreinte réelle qu'après calcul, un vieux fichier servi par erreur n'est donc jamais pris pour le nouveau.
     e.respondWith((async () => {
-      const c = await caches.open(C), k = u.origin + u.pathname;
-      try { const a = await fetch(r); if (a.ok) e.waitUntil(c.put(k, a.clone())); return a; }
-      catch (x) { return (await c.match(k)) || Response.error(); }
+      const c = await caches.open(C), k = u.origin + u.pathname, v = u.searchParams.get("v"), m = await c.match(k);
+      if (m && v && m.headers.get("x-esc-v") === v) return m;
+      try {
+        const a = await fetch(r);
+        if (a.ok) e.waitUntil((async b => {
+          const t = await b.arrayBuffer(), h = [...new Uint8Array(await crypto.subtle.digest("SHA-1", t))].map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 10);
+          await c.put(k, new Response(t, { headers: { "content-type": "application/json", "x-esc-v": h } }));
+        })(a.clone()));
+        return a;
+      } catch (x) { return m || Response.error(); }
     })());
   } else if (/\/(img|media)\//.test(u.pathname)) {
     e.respondWith((async () => {

@@ -2381,7 +2381,9 @@ const rrNeed=t=>{ const g=/^(now|succes)$/.test(t)?"*":/^fn/.test(t)?"fn":typeof
 function rrWait(app,N){ const t=state.tab; app.innerHTML=`<div class="rr-ld"><i></i><p>Chargement…</p></div>`; RR_LOAD(N).then(()=>{ if(state.tab===t){ rrIcons(); render(); } },()=>{ if(state.tab===t){ app.innerHTML=`<div class="empty-big"><div style="font-size:40px">📡</div><h3>Connexion impossible</h3><p class="muted">Les données de ce jeu n’ont pas pu être chargées.</p><button class="act" id="rrRe">Réessayer</button></div>`; app.querySelector("#rrRe").onclick=()=>render(); } }); }
 // icônes des jeux gardées pour que le menu soit complet avant l'arrivée des données
 function rrIcons(){ const M=LS.get("rr_gimg",{}); GAMES.forEach(g=>{ if(g.k!=="rr"&&g.k!=="fn"&&!RR_WAIT(XG_DK(g.k))&&!RR_TX[XG_DK(g.k)]){ const s=xgImg(g.k); if(s&&s.length<400) M[g.k]=s; } }); LS.set("rr_gimg",M); const s=gameImg(GAME), e=document.getElementById("gswImg"); if(e&&s){ e.src=s; e.style.visibility="visible"; } }
-addEventListener("load",()=>setTimeout(async()=>{ if((navigator.connection||{}).saveData) return; for(const k of Object.keys(RR_EXT)) if(ENG||!/^(dd|mh|wa|gi)en$/.test(k)) try{ await RR_LOAD([k],1); }catch(e){} },2500));
+addEventListener("load",()=>setTimeout(async()=>{ if((navigator.connection||{}).saveData) return; // téléphone ou connexion mobile : seulement le jeu ouvert, les jeux épinglés et les derniers visités. Le reste arrive quand on l'ouvre.
+  const cn=navigator.connection||{}, few=matchMedia("(max-width:700px)").matches||cn.type==="cellular"||/2g|3g/.test(cn.effectiveType||""), want=few?new Set([GAME,...LS.get("rr_gpin",[]).slice(0,3),...LS.get("rr_grec",[]).slice(0,3)].flatMap(k=>k==="rr"?[]:rrNeed(GAMES.find(g=>g.k===k)?.home||"home"))):null;
+  for(const k of Object.keys(RR_EXT)) if(want?want.has(k):ENG||!/^(dd|mh|wa|gi)en$/.test(k)) try{ await RR_LOAD([k],1); }catch(e){} },2500));
 function render(){
   { const l=(TABS.find(x=>x[0]===state.tab)||[,""])[1].replace(/^[^\p{L}\d]+/u,""), j=GNOM[state.tab.slice(0,2)]||"ROB RUN"; document.title=state.tab==="home"||!l?TITRE0:l===j?l+" · ESC":l+" · "+j+" · ESC"; }
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===state.tab));
@@ -5355,7 +5357,7 @@ const GAMES=[{k:"rr",n:"ROB RUN",sub:"ROB RUN",home:"home",desc:"Objets · Casse
   {k:"mw",n:"Modern Warfare 4",sub:"MW4 · Méta et maps",home:"mw_home",desc:"Armes méta · Maps · Stratégies"},{k:"wz",n:"Warzone",sub:"Warzone · Méta et maps",home:"wz_home",desc:"Armes méta · Maps · Stratégies"}];
 const gameOfTab=t=>t==="now"||t==="succes"?GAME:t.startsWith("fn")?"fn":/^c2_/.test(t)?"cs":/^vl_/.test(t)?"va":/^lo_/.test(t)?"lo":/^bs_/.test(t)?"bs":/^mw_/.test(t)?"mw":/^wz_/.test(t)?"wz":/^(g6|rb|ar|ow|dl|mc|pk|hd|dd|mh|wa|gi)_/.test(t)?t.slice(0,2):"rr";
 function gameImg(k){ if(k==="fn"){ const e=(FNSHOP&&FNSHOP.entries||[]).find(e=>e.items.some(i=>i.t==="outfit"&&(i.r==="legendary"||i.sr))); const i=e&&e.items.find(i=>i.t==="outfit"); return i&&i.img||(FNSHOP&&FNSHOP.vb)||""; }
-  if(k!=="rr") return RR_WAIT(XG_DK(k))?LS.get("rr_gimg",{})[k]||"":xgImg(k);
+  if(k!=="rr") return RR_WAIT(XG_DK(k))?LS.get("rr_gimg",{})[k]||(window.RR_GIC||{})[k]||"":xgImg(k);
   const it=D.items.filter(i=>imgOf(i)).sort((a,c)=>(c.value||0)-(a.value||0))[0]; return it?imgOf(it):""; }
 const FNG=[
   {k:"fnb",ic:"🛒",l:"Boutique",t:[["fnshop","🛒","Boutique du jour","Tout ce qui est en vente aujourd’hui"],["fnwish","💖","Liste de souhaits","Tes envies, ton budget V-bucks"],["fnnews","📰","Actus du jeu","Les messages de la saison"]]},
