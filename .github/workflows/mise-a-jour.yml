@@ -4,7 +4,8 @@ name: Mise à jour du site
 
 on:
   schedule:
-    - cron: "17 * * * *"   # toutes les heures, à la minute 17
+    # GitHub saute souvent des lancements programmés : 3 essais par heure pour en garder au moins un
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:        # bouton « Run workflow » dans l'onglet Actions
   push:
     branches: [main]
@@ -55,7 +56,7 @@ jobs:
 
       - name: Construire le site
         working-directory: build
-        run: python build.py
+        run: python build.py --web ../_site
 
       - name: Garder les données pour la prochaine fois
         uses: actions/cache/save@v6
@@ -76,7 +77,7 @@ jobs:
           git diff --cached --quiet || (git commit -m "Historique boutique Fortnite [skip ci]" && git push)
 
       - name: Préparer la page
-        run: mkdir -p _site && cp index.html _site/index.html && touch _site/.nojekyll
+        run: touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
         with:

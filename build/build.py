@@ -12,9 +12,10 @@ d = json.load(open(os.path.join(B, "rr.json"), encoding="utf-8"))
 d["mech"] = json.load(open(os.path.join(B, "mech.json"), encoding="utf-8")) if os.path.exists(os.path.join(B, "mech.json")) else []
 
 imgdir = os.path.join(B, "cache", "img")
-INLINE = "--images-a-part" not in sys.argv  # par défaut tout dans index.html ; --images-a-part : images dans ../img/
+WEB = os.path.abspath(sys.argv[sys.argv.index("--web") + 1]) if "--web" in sys.argv else None  # version en ligne, dans ce dossier
+INLINE = not WEB and "--images-a-part" not in sys.argv  # par défaut tout dans index.html ; --images-a-part : images dans ../img/
 if not INLINE:
-    os.makedirs(os.path.join(W, "img"), exist_ok=True)
+    os.makedirs(os.path.join(WEB or W, "img"), exist_ok=True)
 imgs, missing = {}, 0
 for i in d["items"]:
     i["name"] = (i.get("name") or "").replace("\\u00A0", "\u00a0").replace("\\U00A0", "\u00a0")
@@ -29,7 +30,7 @@ for i in d["items"]:
             if INLINE:
                 imgs[key] = "data:image/webp;base64," + base64.b64encode(open(f, "rb").read()).decode()
             else:
-                dst = os.path.join(W, "img", key + ".webp")
+                dst = os.path.join(WEB or W, "img", key + ".webp")
                 if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(f):
                     shutil.copyfile(f, dst)
                 imgs[key] = "img/" + key + ".webp"
@@ -147,10 +148,37 @@ d["cdesc"] = {k: v["desc"] for k, v in json.load(open(os.path.join(B, "cargo_des
 
 js = "window.RR_DATA=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";"
 js = js.replace("</", "<\\/")
+if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
+    import hashlib
+    os.makedirs(os.path.join(WEB, "media"), exist_ok=True)
+    def _media(m):
+        raw_ = base64.b64decode(m.group(2))
+        name = "media/" + hashlib.sha1(raw_).hexdigest()[:16] + "." + {"jpeg": "jpg"}.get(m.group(1), m.group(1))
+        open(os.path.join(WEB, name), "wb").write(raw_)
+        return name
+    js = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{2000,})", _media, js)
 t = open(os.path.join(B, "objets.template.html"), encoding="utf-8").read()
 import datetime
 t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"))
 assert '<script src="data.js"></script>' in t
+if WEB:
+    U = "https://escgaming.github.io/esc-hub/"
+    ds = "Prix, clés, cargaisons, trocs de Lenny, carte et serveurs ROB RUN. Boutique Fortnite, guides par carte CS2, Valorant et MW4, méta LoL, Brawl Stars et Warzone. Gratuit, sans pub."
+    head = f"""<meta name="description" content="{ds}">
+<link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">
+<meta property="og:title" content="ESC · Guides et outils de jeux"><meta property="og:description" content="{ds}"><meta property="og:image" content="{U}partage.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">"""
+    t = t.replace("<!--WEBHEAD-->", head)
+    t = t.replace("</body>\n</html>", '<script>addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="IMG"&&!i._re&&/^(img|media)[/]/.test(i.getAttribute("src")||"")){i._re=1;setTimeout(function(){i.src=i.getAttribute("src")+"?r=1"},1500)}},true);if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>\n</body>\n</html>')
+    assert "sw.js" in t
+    open(os.path.join(WEB, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', "<script>" + js + "</script>"))
+    for f in os.listdir(os.path.join(B, "web")):
+        shutil.copyfile(os.path.join(B, "web", f), os.path.join(WEB, f))
+    open(os.path.join(WEB, "robots.txt"), "w").write("User-agent: *\nAllow: /\nSitemap: " + U + "sitemap.xml\n")
+    open(os.path.join(WEB, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + U + "</loc><lastmod>" + datetime.date.today().isoformat() + "</lastmod></url></urlset>\n")
+    print(f"version web : index.html {os.path.getsize(os.path.join(WEB, 'index.html'))//1024} KB, {len(imgs)} objets, {len(os.listdir(os.path.join(WEB, 'media')))} médias")
+    sys.exit(0)
+t = t.replace("<!--WEBHEAD-->\n", "")
 blk = ('<script type="text/plain" id="rrimg">' + raw + '</script>') if raw else ""
 open(os.path.join(W, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', blk + "<script>" + js + "</script>"))
 shutil.copyfile(os.path.join(W, "index.html"), os.path.join(W, "ESC-RobRun.html"))  # copie prête à envoyer aux potes
