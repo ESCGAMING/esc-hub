@@ -125,6 +125,33 @@ def generer(d, web):
         P.append(("deadlock/meilleurs-heros", "Deadlock : les meilleurs héros et leurs contres", f"Le taux de victoire des {len(L)} héros de Deadlock et ceux contre qui ils gagnent le plus, calculés sur des parties réelles.", "dl_meta", "Trouver qui jouer contre l'équipe d'en face",
             table(["", "Héros", "Victoires", "Présence", "Fort contre"], [[im(h["sm"] or h["img"], h["n"]), td(h["n"]), td(v1(h["wr"]), "n"), td(v1(h["pr"]), "n"), td(fort(h))] for h in L]), L[0]["img"]))
 
+    # ---- Minecraft ----
+    mc = d.get("mc") or {}; MCP = {}
+    if mc.get("o"):
+        MN = {i[0]: i for i in mc["it"]}
+        OR = [("diamond", "Diamant", "Diamond", "Partout", "Everywhere"), ("iron", "Fer", "Iron", "Partout", "Everywhere"), ("gold", "Or", "Gold", "Hors des badlands", "Outside badlands"), ("gold_x", "Or (badlands)", "Gold (badlands)", "Badlands", "Badlands"), ("redstone", "Redstone", "Redstone", "Partout", "Everywhere"), ("lapis", "Lapis-lazuli", "Lapis lazuli", "Partout", "Everywhere"),
+              ("copper", "Cuivre", "Copper", "Partout", "Everywhere"), ("coal", "Charbon", "Coal", "Partout", "Everywhere"), ("emerald", "Émeraude", "Emerald", "Montagnes", "Mountains"), ("debris", "Débris antiques (netherite)", "Ancient debris (netherite)", "Nether", "Nether"), ("quartz", "Quartz", "Quartz", "Nether", "Nether"), ("ngold", "Or du Nether", "Nether gold", "Nether", "Nether")]
+        def haut(k):  # même calcul que mcTop() dans la page
+            o = mc["o"][k]; lo = -59 if o["lo"] < 0 else 0; V = [(o["lo"] + i, v) for i, v in enumerate(o["d"])]; M = max(o["d"]); m = max(v for y, v in V if y >= lo); T = [y for y, v in V if y >= lo and v >= m * .9999]; Z = [y for y, v in V if v >= M * .8]
+            return T[0 if m < M * .9999 else len(T) // 2], Z[0], Z[-1]
+        OR = [x for x in OR if x[0] in mc["o"]]; ore = lambda en: [[td(x[2 if en else 1]), td(haut(x[0])[0], "n"), td(("from {} to {}" if en else "de {} à {}").format(*haut(x[0])[1:])), td(x[4 if en else 3])] for x in OR]
+        P.append(("minecraft/hauteur-minerais", "Minecraft : la meilleure hauteur pour chaque minerai", f"À quelle hauteur (Y) miner le diamant, le fer, l'or et {len(OR)-3} autres minerais dans Minecraft Java {mc['v']}, calculé avec les règles de génération du jeu.", "mc_ores", "Voir le graphique de chaque minerai", table(["Minerai", "Meilleur Y", "Zone riche", "Où"], ore(0)), None))
+        MCP["ore"] = ("minecraft/hauteur-minerais", ("minecraft/best-ore-levels", "Minecraft: best Y level for every ore", f"The best Y level to mine diamonds, iron, gold and {len(OR)-3} other ores in Minecraft Java {mc['v']}, computed from the game's own generation rules.", "See the chart for each ore", table(["Ore", "Best Y", "Rich zone", "Where"], ore(1))))
+        po = mc["p"]; de = {"water": None}; Q = ["water"]
+        while Q:
+            x = Q.pop(0)
+            for r in po["r"]:
+                if r[0] == x and r[2] not in de: de[r[2]] = r; Q.append(r[2])
+        def etapes(p):
+            L = []
+            while de.get(p): L.insert(0, de[p][1]); p = de[p][0]
+            return L
+        PO = sorted([p for p in de if len(etapes(p)) and p not in ("mundane", "thick", "awkward")], key=lambda p: (po["n"][p][0], p.startswith(("long_", "strong_"))))
+        var = lambda p, en: (" (long)" if en else " (longue)") if p.startswith("long_") else " (II)" if p.startswith("strong_") else ""
+        bre = lambda en: table(["Potion", "Ingredients, in order" if en else "Ingrédients, dans l'ordre"], [[td(po["n"][p][en] + var(p, en)), td(" → ".join(MN[i][2 if en else 1] for i in etapes(p)))] for p in PO])
+        P.append(("minecraft/potions", "Minecraft : toutes les recettes de potions", f"Les {len(PO)} potions de Minecraft Java {mc['v']} avec leurs ingrédients dans l'ordre, à partir d'une fiole d'eau.", "mc_brew", "Voir chaque étape en images", bre(0) + "<p>Ajoute de la poudre à canon pour une potion jetable, puis du souffle de dragon pour une potion persistante.</p>", None))
+        MCP["po"] = ("minecraft/potions", ("minecraft/potion-recipes", "Minecraft: every potion recipe", f"All {len(PO)} potions in Minecraft Java {mc['v']} with their ingredients in order, starting from a water bottle.", "See each step with pictures", bre(1) + "<p>Add gunpowder for a splash potion, then dragon's breath for a lingering potion.</p>"))
+
     # ---- versions anglaises (mêmes données ; noms anglais quand la source les donne) ----
     EN = {}  # chemin français -> (chemin, titre, description, bouton, corps)
     try: NE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_en.json"), encoding="utf-8"))
@@ -193,7 +220,9 @@ def generer(d, web):
         EN["deadlock/meilleurs-heros"] = ("deadlock/best-heroes", "Deadlock: best heroes and counters", f"Win rates for all {len(L)} Deadlock heroes and who they beat most often, based on real matches.", "Find a counter pick",
             table(["", "Hero", "Win rate", "Presence", "Strong against"], [[im(h["sm"] or h["img"], h["en"]), td(h["en"]), td(pt(h["wr"]), "n"), td(pt(h["pr"]), "n"), td(fen(h))] for h in L]))
 
-    SRC = {"rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    for fr, x in MCP.values(): EN[fr] = x
+
+    SRC = {"minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}

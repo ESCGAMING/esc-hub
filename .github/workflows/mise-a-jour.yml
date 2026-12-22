@@ -58,6 +58,12 @@ jobs:
         working-directory: build
         run: python nouveaux.py || echo "::warning::nouveaux jeux non récupérés, anciennes copies gardées"
 
+      - name: Minecraft (seulement quand une nouvelle version sort)
+        working-directory: build
+        run: |
+          pip install -q pillow
+          python minecraft.py || echo "::warning::Minecraft non récupéré, ancienne copie gardée"
+
       - name: Construire le site
         working-directory: build
         run: python build.py --web ../_site
