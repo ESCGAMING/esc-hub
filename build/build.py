@@ -146,6 +146,12 @@ if os.path.exists(_tj):
     d["troc"] = json.load(open(_tj, encoding="utf-8"))
 d["cdesc"] = {k: v["desc"] for k, v in json.load(open(os.path.join(B, "cargo_desc.json"), encoding="utf-8")).items()}
 
+# noms anglais officiels, affichés quand le site est en anglais
+try:
+    _en = json.load(open(os.path.join(B, "names_en.json"), encoding="utf-8"))
+    for _i in d["items"]:
+        if _en.get(_i["id"]) and _en[_i["id"]] != _i["name"]: _i["en"] = _en[_i["id"]]
+except Exception as _x: print("noms anglais :", _x)
 # Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
 _lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl") if d.get(k)}

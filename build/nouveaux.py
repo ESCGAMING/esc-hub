@@ -319,6 +319,9 @@ def deadlock():
     try: en = {h["id"]: h["name"] for h in js(DL + "assets/heroes?language=english&only_active=true")}
     except Exception: en = {}
     for h in out: h["en"] = en.get(h["id"], h["n"])
+    try: ei = {i["id"]: i["name"] for i in js(DL + "assets/items?language=english")}
+    except Exception: ei = {}
+    for i in U: i["en"] = ei.get(i["id"], i["n"])
     # cette semaine comparée à la précédente
     try:
         now = int(time.time()) // 3600 * 3600; w = 7 * 86400
@@ -339,7 +342,7 @@ def main(force=(), seuls=()):
         f, age = SRC[k]; p = os.path.join(C, f"jeux_{k}.json")
         # copie faite avant l'ajout de l'évolution de la méta : à refaire
         o = ancien(k) if k in ("ow", "dl") else {}
-        vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and not any("ev" in h for h in o.get("heroes") or []))
+        vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
             d = f(); d["at"] = int(time.time() * 1000)

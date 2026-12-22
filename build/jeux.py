@@ -285,6 +285,9 @@ def lol():
         stats = txt(re.search(r"<stats>(.*?)</stats>", desc, re.S).group(1)) if "<stats>" in desc else ""
         IT.append({"id": k, "n": i["name"], "g": i["gold"]["total"], "tags": i.get("tags"), "st": stats, "d": txt(re.sub(r"<stats>.*?</stats>", "", desc, flags=re.S))[:400],
                    "img": D + "img/item/" + i["image"]["full"], "from": i.get("from") or [], "into": i.get("into") or [], "depth": i.get("depth") or 1})
+    try: ei = js(D + "data/en_US/item.json")["data"]
+    except Exception: ei = {}
+    for i in IT: i["en"] = (ei.get(i["id"]) or {}).get("name") or i["n"]
     IT.sort(key=lambda i: (-i["g"], i["n"]))
     return {"v": v, "champs": CH, "items": IT}
 
@@ -406,7 +409,7 @@ def main(force=False):
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
         tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo") and os.path.exists(p) else ""  # copie d'avant un changement de format
-        vieux = bool(tx) and ((k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
+        vieux = bool(tx) and ((k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
         if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:

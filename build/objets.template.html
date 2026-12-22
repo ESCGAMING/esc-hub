@@ -2124,6 +2124,8 @@ html[data-game=g6] .fc-i:empty::after,html[data-game=g6] .fn-mi:empty::after,htm
 
 .ach-h{display:flex;align-items:center;gap:12px;margin:26px 0 12px;font-size:18px;font-weight:800}.ach-h img{width:38px;height:38px;border-radius:11px;object-fit:cover}.ach-h small{color:var(--muted);font-weight:700;font-size:13px}
 @media(min-width:561px){.bento.xgb .tile2.wide:last-child{grid-column:span 2}}
+.savebox .sb-act>*{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 18px;border-radius:12px;font-weight:800;font-size:13.5px;cursor:pointer}.savebox label.act.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--text)}.savebox label.act.ghost:hover{border-color:var(--accent)}
+@media(max-width:760px){.savebox .sb-act{flex:none}.savebox .sb-act>*{flex:1 1 140px;max-height:46px}}
 </style>
 </head>
 <body>
@@ -2151,6 +2153,12 @@ html[data-game=g6] .fc-i:empty::after,html[data-game=g6] .fn-mi:empty::after,htm
 <script src="data.js"></script>
 <script>
 const D = window.RR_DATA;
+// version anglaise : vrais noms anglais du jeu, au lieu d'une traduction automatique du nom français
+if(localStorage.getItem("esc_lang")==="en"){
+  D.items.forEach(i=>{ if(i.en){ i.fr=i.name; i.name=i.en; } });
+  [["ow",["heroes"]],["dl",["heroes","items"]],["lo",["items"]]].forEach(([k,L])=>{ const g=Object.getOwnPropertyDescriptor(D,k); if(!g||!g.get) return; let v,ok=0;
+    Object.defineProperty(D,k,{enumerable:true,configurable:true,set(x){ v=x; ok=1; },get(){ if(!ok){ ok=1; v=g.get.call(D); v&&L.forEach(l=>(v[l]||[]).forEach(x=>{ if(x.en) x.n=x.en; })); } return v; }}); });
+}
 const fmt = n => n==null||isNaN(n) ? "—" : n.toLocaleString("fr-FR")+" $";
 const num = s => { if(!s) return null; const m=String(s).replace(/[\s  ]/g,"").match(/-?\d+(?:[.,]\d+)?/); return m?parseFloat(m[0].replace(",",".")):null; };
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -2208,8 +2216,8 @@ const TABS = [
 ];
 document.getElementById("tabs").innerHTML = TABS.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join("");
 // ajoute la suite d'une longue liste quand on approche du bas : la page reste légère et fluide
-function rowFill(box,rows,html,k){ if(rows.length<=k) return; const w=box.closest(".tablewrap"); let on=0;
-  const go=()=>{ on=0; if(!box.isConnected) return stop(); const b=w?Math.min(innerHeight,w.getBoundingClientRect().bottom):innerHeight; while(k<rows.length&&box.getBoundingClientRect().bottom<b+1400){ box.insertAdjacentHTML("beforeend",rows.slice(k,k+40).map(html).join("")); k+=40; } if(k>=rows.length) stop(); };
+function rowFill(box,rows,html,k,st,cb){ st=st||40; if(rows.length<=k) return; const w=box.closest(".tablewrap"); let on=0;
+  const go=()=>{ on=0; if(!box.isConnected) return stop(); const b=w?Math.min(innerHeight,w.getBoundingClientRect().bottom):innerHeight; while(k<rows.length&&box.getBoundingClientRect().bottom<b+1400){ box.insertAdjacentHTML("beforeend",rows.slice(k,k+st).map(html).join("")); k+=st; cb&&cb(k); } if(k>=rows.length) stop(); };
   const f=()=>{ if(!on) on=requestAnimationFrame(go); }, stop=()=>{ removeEventListener("scroll",f); w&&w.removeEventListener("scroll",f); }; addEventListener("scroll",f,{passive:true}); w&&w.addEventListener("scroll",f,{passive:true}); f(); }
 function setTab(t){ state={...state,tab:t,favOnly:false,q:"",group:"",type:"",rarity:new Set(),spot:"",maxC:0,pmin:0,pmax:0,sort:t==="keys"?"name":"value",dir:t==="keys"?1:-1}; closeD(); history.replaceState(null,"","#"+t); render(); window.scrollTo(0,0); }
 document.getElementById("tabs").onclick = e => { const t=e.target.dataset.t; if(t) setTab(t); };
@@ -3130,8 +3138,11 @@ function spotsOfHtml(i){
 const SAVE_KEYS=()=>Object.keys(localStorage).filter(k=>k.startsWith("rr_"));
 function exportSave(){
   const o={app:"ESC-robrun",date:new Date().toISOString(),data:Object.fromEntries(SAVE_KEYS().map(k=>[k,localStorage.getItem(k)]))};
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:"application/json"}));
-  a.download=`esc-sauvegarde-${TODAY}.json`; document.body.appendChild(a); a.click(); a.remove(); showToast("💾 Sauvegarde téléchargée");
+  const a=document.createElement("a"), J=JSON.stringify(o,null,1), nm=`esc-sauvegarde-${TODAY}.json`;
+  // sur téléphone : menu de partage, plus simple que de retrouver un fichier téléchargé
+  try{ const f=new File([J],nm,{type:"application/json"}); if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[f]})){ navigator.share({files:[f]}).catch(()=>{}); return; } }catch(e){}
+  a.href=URL.createObjectURL(new Blob([J],{type:"application/json"}));
+  a.download=nm; document.body.appendChild(a); a.click(); a.remove(); showToast("💾 Sauvegarde téléchargée");
 }
 function importSave(file){
   const r=new FileReader(); r.onload=()=>{ try{ const o=JSON.parse(r.result); if(o.app!=="ESC-robrun"||!o.data) throw 0;
@@ -3139,8 +3150,7 @@ function importSave(file){
     }catch(e){ showToast("❌ Fichier de sauvegarde invalide"); } }; r.readAsText(file);
 }
 function saveCardHtml(){
-  const n=SAVE_KEYS().length;
-  return `<section class="savebox"><div><h3>💾 Ta progression</h3><p class="muted">Favoris, arbre de Lenny, plan, sac, défis, ouvertures notées : tout est gardé dans ce navigateur (${n} élément${n>1?"s":""}). Télécharge une sauvegarde pour ne rien perdre ou pour la mettre sur un autre PC.</p></div>
+  return `<section class="savebox"><div><h3>💾 Ta progression</h3><p class="muted">Tout ce que tu coches et notes, dans tous les jeux, est gardé dans ce navigateur seulement. Pour le retrouver sur ton téléphone ou un autre PC : sauvegarde ici, envoie-toi le fichier, puis ouvre ESC là-bas et appuie sur Restaurer. Restaurer remplace la progression de l’appareil.</p></div>
     <div class="sb-act"><button class="act" id="svExp">⬇ Sauvegarder</button><label class="act ghost">⬆ Restaurer<input type="file" id="svImp" accept="application/json,.json" hidden></label></div></section>`;
 }
 function bindSave(app){ const e=app.querySelector("#svExp"); if(!e) return; e.onclick=exportSave; app.querySelector("#svImp").onchange=ev=>ev.target.files[0]&&importSave(ev.target.files[0]); }
@@ -4058,14 +4068,14 @@ function achPop(ic,t){
 function renderAch(app){
   checkAch(true); window._achP=1;
   const L=ACH.map(([id,ic,t,d,f,g])=>{ let r=[0,1]; try{ r=f(); }catch(e){} return {id,ic,t,d,g:g||"rr",cur:Math.min(r[0],r[1]),max:r[1],at:ACHD&&ACHD[id]}; });
-  window._achP=0; const n=L.filter(x=>x.at).length;
+  window._achP=0; const n=L.filter(x=>x.at).length; setTimeout(()=>bindSave(app));
   const pf=x=>x.max>=1e5?`${fmt(Math.round(x.cur))} / ${fmt(x.max)}`:`${Math.floor(x.cur)} / ${x.max}`;
   app.innerHTML=`<h1>🏅 Succès</h1><p class="lead">Des badges pour tous les jeux, qui se débloquent tout seuls quand tu coches, collectionnes ou joues aux quiz. Tout reste dans ton navigateur.</p>
   <div class="ach-top"><div class="ach-ring" style="--p:${Math.round(n/L.length*100)}"><b>${n}</b><span>/ ${L.length}</span></div>
     <div><h3>${n===L.length?"Tout débloqué, respect 👑":n?`${n} succès débloqué${n>1?"s":""}`:"Aucun succès pour l’instant"}</h3><p class="muted">${n<L.length?`Le plus proche : <b>${esc((L.filter(x=>!x.at).sort((a,b)=>b.cur/b.max-a.cur/a.max)[0]||{}).t||"")}</b>`:""}</p></div></div>
   ${[GAME,"*",...GAMES.map(g=>g.k)].filter((g,i,A)=>A.indexOf(g)===i).map(g=>{ const X=L.filter(x=>x.g===g); if(!X.length) return ""; const im=g==="*"?"":gameImg(g); return `<div class="ach-h">${im?`<img src="${esc(im)}" alt="">`:"🌍"}<span>${g==="*"?"Tous les jeux":esc(GAMES.find(y=>y.k===g).n)}</span><small>${X.filter(x=>x.at).length} / ${X.length}</small></div><div class="ach-g">${X.sort((a,b)=>(!!b.at-!!a.at)||(b.cur/b.max-a.cur/a.max)).map(x=>`<div class="ach ${x.at?"on":""}">
     <div class="ach-ic">${x.ic}</div><b>${esc(x.t)}</b><small>${esc(x.d)}</small>
-    ${x.at?`<span class="ach-d">✓ ${new Date(x.at).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</span>`:`<i class="ach-p"><i style="width:${Math.round(x.cur/x.max*100)}%"></i></i><span class="ach-n">${pf(x)}</span>`}</div>`).join("")}</div>`; }).join("")}`;
+    ${x.at?`<span class="ach-d">✓ ${new Date(x.at).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</span>`:`<i class="ach-p"><i style="width:${Math.round(x.cur/x.max*100)}%"></i></i><span class="ach-n">${pf(x)}</span>`}</div>`).join("")}</div>`; }).join("")}${saveCardHtml()}`;
 }
 
 // ================= Raccourcis clavier =================
@@ -4293,7 +4303,7 @@ function staleHtml(){
 (function(){
   if(!localStorage.getItem("rr_lastsave")) localStorage.setItem("rr_lastsave",String(Date.now()));
   const ex=exportSave; exportSave=function(){ ex(); localStorage.setItem("rr_lastsave",String(Date.now())); document.getElementById("bkP")?.remove(); };
-  const worth=()=>{ const keys=SAVE_KEYS().filter(k=>!/^rr_(lastsave|bk_snooze|stale_ok|tour|theme2|accent|snd|view|lite|lite_auto|lvp|home|recent|streak|opens)$/.test(k)); return keys.length>=1; };
+  const worth=()=>{ const keys=SAVE_KEYS().filter(k=>!/^rr_(lastsave|bk_snooze|stale_ok|tour|theme2|accent|snd|view|lite|lite_auto|lvp|home|recent|streak|opens|gseen|ach|game|theme_\w+)$/.test(k)); return keys.length>=1; };
   function check(){
     const last=+localStorage.getItem("rr_lastsave")||Date.now(), sn=+localStorage.getItem("rr_bk_snooze")||0, days=Math.floor((Date.now()-last)/864e5);
     if(days<7||Date.now()<sn||!worth()||document.getElementById("bkP")||document.getElementById("tour")?.classList.contains("on")) return;
@@ -5255,7 +5265,7 @@ function setGame(k){ window._toGame=k; try{ setTab(GAMES.find(x=>x.k===k).home);
   const b=document.getElementById("gswB"), m=document.getElementById("gswM");
   const close=()=>{ m.classList.remove("on"); b.setAttribute("aria-expanded","false"); };
   b.onclick=e=>{ e.stopPropagation(); if(m.classList.contains("on")) return close();
-    m.innerHTML=`<button role="menuitem" data-now="1" class="gsw-now ${state.tab==="now"?"on":""}"><span class="gsw-ph">⚡</span><span><b>En ce moment</b><small>L’essentiel de tous les jeux</small></span></button><button role="menuitem" data-ach="1" class="gsw-now ${state.tab==="succes"?"on":""}"><span class="gsw-ph">🏅</span><span><b>Mes succès</b><small>Les badges de tous les jeux</small></span></button><div class="gsw-h">Choisis ton jeu</div>`+gamesPinned().map(g=>{ const src=gameImg(g.k); return `<button role="menuitem" data-game="${g.k}" class="${g.k===GAME?"on":""}">${src?`<img src="${src}" alt="">`:`<span class="gsw-ph"></span>`}<span><b>${g.n}</b><small>${g.k==="rr"||g.k==="fn"||D[XG_DK(g.k)]?esc(g.desc):"Données pas encore téléchargées"}</small></span>${g.k===GAME?"<i>✓</i>":""}<em class="gsw-p ${LS.get("rr_gpin",[]).includes(g.k)?"on":""}" data-pin="${g.k}" title="Garder en haut du menu">★</em></button>`; }).join("")+`<div class="gsw-f">Données de fans, mises à jour chaque jour.</div>`;
+    m.innerHTML=`<button role="menuitem" data-now="1" class="gsw-now ${state.tab==="now"?"on":""}"><span class="gsw-ph">⚡</span><span><b>En ce moment</b><small>L’essentiel de tous les jeux</small></span></button><button role="menuitem" data-ach="1" class="gsw-now ${state.tab==="succes"?"on":""}"><span class="gsw-ph">🏅</span><span><b>Mes succès</b><small>Badges et sauvegarde de ta progression</small></span></button><div class="gsw-h">Choisis ton jeu</div>`+gamesPinned().map(g=>{ const src=gameImg(g.k); return `<button role="menuitem" data-game="${g.k}" class="${g.k===GAME?"on":""}">${src?`<img src="${src}" alt="">`:`<span class="gsw-ph"></span>`}<span><b>${g.n}</b><small>${g.k==="rr"||g.k==="fn"||D[XG_DK(g.k)]?esc(g.desc):"Données pas encore téléchargées"}</small></span>${g.k===GAME?"<i>✓</i>":""}<em class="gsw-p ${LS.get("rr_gpin",[]).includes(g.k)?"on":""}" data-pin="${g.k}" title="Garder en haut du menu">★</em></button>`; }).join("")+`<div class="gsw-f">Données de fans, mises à jour chaque jour.</div>`;
     m.classList.add("on"); b.setAttribute("aria-expanded","true"); };
   m.onclick=e=>{ const pn=e.target.closest("[data-pin]"); if(pn){ e.stopPropagation(); const k=pn.dataset.pin, L=LS.get("rr_gpin",[]); LS.set("rr_gpin",L.includes(k)?L.filter(x=>x!==k):[...L,k]); const y=m.scrollTop; m.classList.remove("on"); b.onclick(e); m.scrollTop=y; return; } if(e.target.closest("[data-ach]")){ close(); setTab("succes"); scrollTo(0,0); return; } if(e.target.closest("[data-now]")){ close(); setTab("now"); scrollTo(0,0); return; } const x=e.target.closest("[data-game]"); if(!x) return; close(); setGame(x.dataset.game); };
   document.addEventListener("click",e=>{ if(!e.target.closest(".gsw")) close(); });
@@ -5272,8 +5282,11 @@ function renderFN(app){
   const t=state.tab;
   if((t==="fnhome"||t==="fnshop"||t==="fnwish")&&!FNLIVE) fnLiveShop().then(()=>{ if(state.tab===t&&FNSHOP&&FNSHOP.live) renderFN(app); });
   ({fnhome:fnHome,fnshop:fnShop,fnwish:fnWish,fnlocker:fnLocker,fnnew:fnNew,fnmap:fnMap,fndrop:fnDrop,fnnews:fnNews,fnloot:fnLoot,fncmp:fnCmp,fnboss:fnBoss,fnplaces:fnPlacesPage,fnsets:fnSets,fntrack:fnTrack}[t]||fnHome)(app);
+  fnBind(app);
+}
+function fnBind(app){
   app.querySelectorAll("[data-fnid]").forEach(e=>e.onclick=ev=>{ if(ev.target.closest("[data-wish],[data-own]")) return; fnOpen(e.dataset.fnid); });
-  app.querySelectorAll("[data-wish]").forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); const id=e.dataset.wish; FNWISH.has(id)?FNWISH.delete(id):FNWISH.add(id); saveFnWish(); e.classList.toggle("on",FNWISH.has(id)); e.textContent=FNWISH.has(id)?"♥":"♡"; showToast(FNWISH.has(id)?"💖 Ajouté à ta liste de souhaits":"Retiré de ta liste"); });
+  app.querySelectorAll("[data-wish]").forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); const id=e.dataset.wish; fnWishTog(id); e.classList.toggle("on",FNWISH.has(id)); e.textContent=FNWISH.has(id)?"♥":"♡"; showToast(FNWISH.has(id)?"💖 Ajouté à ta liste de souhaits":"Retiré de ta liste"); });
   app.querySelectorAll("[data-own]").forEach(e=>e.onclick=ev=>{ ev.stopPropagation(); const id=e.dataset.own; FNOWN.has(id)?FNOWN.delete(id):FNOWN.add(id); saveFnOwn(); e.classList.toggle("on",FNOWN.has(id)); e.closest(".fc")?.classList.toggle("owned",FNOWN.has(id)); });
   app.querySelectorAll("[data-t]").forEach(e=>{ if(!e.onclick) e.onclick=()=>setTab(e.dataset.t); });
 }
@@ -5356,18 +5369,20 @@ function fnShop(app){
     const it=i?{...i,img:e.img||i.img,n:e.bn||i.n}:car?{id:"car:"+car.id,n:e.bn||car.n,img:car.img,r:car.r,tl:car.tl}:{id:"trk:"+tr.id,n:tr.n,img:tr.img,tl:"Piste musicale · "+(tr.ar||""),r:"rare"};
     const h=i?histOf(i.id).length:0, left=Date.parse(e.out)-Date.now();
     return fnCard(it,{price:e.p,reg:e.rp,extra:`<small class="fc-x">${e.items.length>1?e.items.length+" objets · ":""}${left>0&&left<3*864e5?`part dans ${cdTxt(left)}`:h>1?`vu ${h} jours`:""}</small>${vb?`<i class="fc-ok ${e.p<=vb?"y":"n"}">${e.p<=vb?"✓":"✕"}</i>`:""}`}); };
-  let body="";
+  let U=[]; const sec=FNSF.sort==="sec", key=[FNSF.sort,FNSF.type,q].join("|");
   if(FNSF.sort==="sec"){ const S=new Map(); E.slice().sort((a,c)=>a.si-c.si).forEach(e=>{ const k=e.sec||"Autres"; if(!S.has(k)) S.set(k,[]); S.get(k).push(e); });
-    body=[...S].map(([k,L])=>`<h2 class="sec">${esc(k.trim())} <small class="muted">${L.length}</small></h2><div class="fc-g">${L.map(card).join("")}</div>`).join(""); }
-  else body=`<div class="fc-g">${E.slice().sort(FNSF.sort==="pu"?(a,c)=>a.p-c.p:(a,c)=>c.p-a.p).map(card).join("")}</div>`;
+    U=[...S].map(([k,L])=>`<h2 class="sec">${esc(k.trim())} <small class="muted">${L.length}</small></h2><div class="fc-g">${L.map(card).join("")}</div>`); }
+  else U=E.slice().sort(FNSF.sort==="pu"?(a,c)=>a.p-c.p:(a,c)=>c.p-a.p).map(card);
+  // garde ce qui était déjà affiché quand la boutique en direct remplace la copie
+  const st=sec?2:40; let k0=FNSF.key===key&&scrollY>300?Math.max(st,FNSF.k||0):st; FNSF.key=key; FNSF.k=k0;
   app.innerHTML=`<h1>🛒 Boutique du jour</h1><p class="lead">Tout ce qui est en vente aujourd’hui. Nouvelle boutique dans <b data-cdo="${nextReset()}">${cdTxt(nextReset()-Date.now())}</b> ${fnShopBadge()}</p>
   <div class="bar"><input type="search" id="fsQ" placeholder="Chercher un objet, un pack, un artiste…" value="${esc(FNSF.q)}">
     <label class="fn-vb">Mes V-bucks <input type="number" id="fsVB" min="0" step="100" value="${vb||""}" placeholder="0"></label>
     <select id="fsS"><option value="sec" ${FNSF.sort==="sec"?"selected":""}>Par rubrique</option><option value="pd" ${FNSF.sort==="pd"?"selected":""}>Plus chers</option><option value="pu" ${FNSF.sort==="pu"?"selected":""}>Moins chers</option></select></div>
   <div class="chips fn-ty">${TY.map(([k,l])=>`<button class="chip ${FNSF.type===k?"on":""}" data-fty="${k}">${l}</button>`).join("")}</div>
   <p class="muted" style="font-size:12.5px">${E.length} offre${E.length>1?"s":""} · tout acheter : ${vbF(tot)} V-bucks${vb?` · avec ${vbF(vb)} V-bucks, tu peux prendre ${E.filter(e=>e.p<=vb).length} de ces offres`:""}</p>
-  ${body||`<div class="empty-big"><h3>Rien trouvé</h3></div>`}`;
-  const re=()=>fnShop(app)||renderFN(app);
+  ${U.length?`<div id="fsL" class="${sec?"":"fc-g"}">${U.slice(0,k0).join("")}</div>`:`<div class="empty-big"><h3>Rien trouvé</h3></div>`}`;
+  const box=app.querySelector("#fsL"); if(box) rowFill(box,U,x=>x,k0,st,k=>{ FNSF.k=k; fnBind(box); });
   const qi=app.querySelector("#fsQ"); qi.oninput=()=>{ clearTimeout(qi._t); qi._t=setTimeout(()=>{ FNSF.q=qi.value; const p=qi.selectionStart; renderFN(app); const n=app.querySelector("#fsQ"); n.focus(); n.setSelectionRange(p,p); },250); };
   app.querySelector("#fsVB").onchange=e=>{ localStorage.setItem("rr_fn_vb",String(Math.max(0,+e.target.value||0))); renderFN(app); };
   app.querySelector("#fsS").onchange=e=>{ FNSF.sort=e.target.value; renderFN(app); };
@@ -5377,7 +5392,7 @@ function fnShop(app){
 // Liste de souhaits + budget
 function fnWish(app){
   const C=fnCos(), ids=shopIds(), vb=+(localStorage.getItem("rr_fn_vb")||0);
-  const L=[...FNWISH].map(id=>{ const off=shopOfferOf(id), it=off&&off.items.find(i=>i.id===id)||C.get(id)||{id,n:id}; const h=histOf(id); return {it,off,h,last:h[h.length-1]}; }).sort((a,c)=>(!!c.off-!!a.off)||(c.last||"").localeCompare(a.last||""));
+  const L=[...FNWISH].map(id=>{ const sp=fnSpec(id), off=sp?sp.off:shopOfferOf(id), it=sp?sp.it:off&&off.items.find(i=>i.id===id)||C.get(id)||{id,n:id}; const h=histOf(id); return {it,off,h,last:h[h.length-1]}; }).sort((a,c)=>(!!c.off-!!a.off)||(c.last||"").localeCompare(a.last||""));
   const inShop=L.filter(x=>x.off), cost=inShop.reduce((a,x)=>a+(x.off.p||0),0);
   app.innerHTML=`<h1>💖 Liste de souhaits</h1><p class="lead">Ajoute des objets avec le cœur ♡ (dans la boutique, le casier ou les nouveautés). Le site te prévient dès qu’un objet de ta liste est en boutique.</p>
   <div class="kpis"><div class="kpi"><b>${L.length}</b><span>objets suivis</span></div><div class="kpi"><b class="gr">${inShop.length}</b><span>en boutique aujourd’hui</span></div><div class="kpi"><b>${vbF(cost)}</b><span>V-bucks pour tout prendre</span></div><div class="kpi"><b class="${vb&&vb<cost?"rd":"gr"}">${vb?(vb>=cost?"✓ ok":"−"+vbF(cost-vb)):"—"}</b><span>avec ${vb?vbF(vb):"?"} V-bucks</span></div></div>
@@ -5426,7 +5441,14 @@ function fnNews(app){
 }
 
 // Fiche objet
+// musiques et voitures de la boutique (identifiants « trk: » et « car: »)
+function fnSpec(id){ id=String(id); if(!id.includes(":")) return null; for(const e of FNSHOP&&FNSHOP.entries||[]){ const t=(e.tracks||[]).find(t=>"trk:"+t.id===id), c=(e.cars||[]).find(c=>"car:"+c.id===id); if(t) return {it:{id,n:t.n,img:t.img,tl:"Piste musicale · "+(t.ar||""),r:"rare"},off:e}; if(c) return {it:{id,n:e.bn||c.n,img:c.img,r:c.r,tl:c.tl||"Voiture"},off:e}; } const o=LS.get("rr_fn_spec",{})[id]; return o?{it:{id,...o},off:null}:null; }
+function fnOpenSpec(id){ const x=fnSpec(id); if(!x) return; const {it,off}=x, left=off?Date.parse(off.out)-Date.now():0, w=FNWISH.has(it.id);
+  const m=xgModal(`<div class="fn-mi"><img src="${esc(it.img||"")}" alt=""></div><div class="fn-mt"><h2>${esc(it.n)}</h2><p class="muted">${esc(it.tl||"")}</p>${off?`<p><b>${vbF(off.p)} V-bucks</b>${off.rp>off.p?` <s class="muted">${vbF(off.rp)}</s>`:""}</p>${left>0?`<p class="muted">Quitte la boutique dans ${cdTxt(left)}.</p>`:""}`:`<p class="muted">Pas en boutique aujourd’hui.</p>`}<div class="fn-ha"><button class="act ${w?"ghost":""}" id="fsw">${w?"♥ Retirer de mes souhaits":"♡ Ajouter à mes souhaits"}</button></div></div>`,fnCol(it));
+  m.querySelector("#fsw").onclick=()=>{ fnWishTog(it.id); m.remove(); const y=scrollY; renderFN(document.getElementById("app")); scrollTo({top:y,behavior:"instant"}); }; }
+function fnWishTog(id){ if(FNWISH.has(id)) FNWISH.delete(id); else { FNWISH.add(id); const x=fnSpec(id); if(x){ const {n,img,tl,r}=x.it; LS.set("rr_fn_spec",{...LS.get("rr_fn_spec",{}),[id]:{n,img,tl,r}}); } } saveFnWish(); }
 function fnOpen(id){
+  if(String(id).includes(":")) return fnOpenSpec(id);
   const C=fnCos(); let it=null; (FNSHOP&&FNSHOP.entries||[]).some(e=>(it=e.items.find(i=>i.id===id))); it=it||(FN.new&&FN.new.items||[]).find(i=>i.id===id)||C.get(id);
   if(!it||String(id).includes(":")) return;
   const off=shopOfferOf(id), h=histOf(id), c=fnCol(it);
@@ -6841,7 +6863,7 @@ function codStrat(app){ const g=codG(), L=COD_STRAT[g], P=D.cod[g].perks||{};
   if(!EN){ clear(); return; }
   document.cookie="googtrans=/fr/en;path=/";
   // noms propres (maps, armes, lieux) : jamais traduits
-  const KEEP=".cod-mc>div>b,.cod-mw b,.xg-map b,.bs-map b,.va-map b,#fnM .fn-mt h2,.cod-poi b,.cod-loc h2,.cod-wtabs b,.wm b,#gswSub";
+  const KEEP=".cod-mc>div>b,.cod-mw b,.xg-map b,.bs-map b,.va-map b,#fnM .fn-mt h2,.cod-poi b,.cod-loc h2,.cod-wtabs b,.wm b,#gswSub,html:not([data-game='fn']) .fc-b b,html:not([data-game='fn']) .ng-t .n b,html:not([data-game='fn']) .ng-tr span,html:not([data-game='fn']) .db-i small,html:not([data-game='fn']) .lc-h select,html:not([data-game='fn']) .lc-k small b";
   const keep=r=>{ (r.querySelectorAll?r:document).querySelectorAll(KEEP).forEach(e=>e.setAttribute("translate","no")); };
   keep(document); new MutationObserver(M=>M.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1){ if(n.matches&&n.matches(KEEP)) n.setAttribute("translate","no"); keep(n); } }))).observe(document.body,{childList:true,subtree:true});
   window.googleTranslateElementInit=function(){ try{ new google.translate.TranslateElement({pageLanguage:"fr",includedLanguages:"en",autoDisplay:false},"gte"); }catch(e){} };
