@@ -161,11 +161,16 @@ if d.get("g6m"):  # carte de GTA 6 : vue d'ensemble dans les données, morceaux 
     if WEB: shutil.copytree(os.path.join(B, "carte_g6"), os.path.join(WEB, "media", "g6a"), dirs_exist_ok=True)
 _lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen", "cp", "cpen", "cpc", "ht", "hten") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
+def _cols(L):   # range par colonnes, les valeurs répétées dans un dictionnaire : un tiers de moins à télécharger
+    C, D_ = [list(c) for c in zip(*L)], [0] * len(L[0])
+    for k in range(2, len(C)):
+        u = {}; C[k] = [u.setdefault(json.dumps(v), len(u)) for v in C[k]]; D_[k] = [json.loads(v) for v in u]
+    return {"c": C, "d": D_}
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}
 if _cos:
     _base["fn"] = {k: v for k, v in d["fn"].items() if k != "cos"}
-bl = "".join(f'<script type="application/json" id="d_{k}">{_dump(v)}</script>\n' for k, v in [*_lz.items(), *([("fncos", _cos)] if _cos else [])])
+bl = "".join(f'<script type="application/json" id="d_{k}">{_dump(v)}</script>\n' for k, v in [*_lz.items(), *([("fncos", _cols(_cos))] if _cos else [])])
 # En ligne, ces blocs sont des fichiers data/<jeu>.json demandés à la première visite du jeu (RR_LOAD) ; un jeu pas encore reçu vaut undefined.
 js = "window.RR_DATA=" + _dump(_base) + """;window.RR_EXT=__EXT__;window.RR_TX={};window.RR_WAIT=function(k){return !!(RR_EXT[k]&&RR_TX[k]===undefined)};
 window.RR_GET=function(k,low){var one=function(o){return fetch(RR_EXT[k],o).then(tx)},tx=function(r){if(!r.ok)throw r.status;return r.text()},pre=(window.RR_PRE||{})[k];if(pre)delete RR_PRE[k];
