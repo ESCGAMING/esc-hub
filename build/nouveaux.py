@@ -5,6 +5,7 @@
 #   ARC Raiders : metaforge.app/arc-raiders (API publique, lien vers metaforge.app obligatoire)
 #   Overwatch   : overfast-api.tekrop.fr (données du site officiel de Blizzard)
 #   Deadlock    : deadlock-api.com (statistiques de la communauté)
+import datetime
 import html, json, os, re, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -213,7 +214,49 @@ def roblox():
     # historique des joueurs : un point par heure, 7 jours au plus, pour les jeux du classement
     h = {int(k): v for k, v in (ancien("rb").get("hist") or {}).items()}; now = int(time.time() // 3600)
     for i in I: h[i] = [x for x in h.get(i, []) if now - 168 <= x[0] < now] + [[now, J[i]["j"]]]
-    return {"games": list(J.values()), "l": L, "hist": {i: v for i, v in h.items() if i in J}}
+    ev = []
+    try: ev = rb_evenements(list(dict.fromkeys(L["top"] + L.get("tend", []))))
+    except Exception as e: print("événements roblox :", repr(e)[:120])
+    return {"games": list(J.values()), "l": L, "hist": {i: v for i, v in h.items() if i in J}, "ev": ev}
+
+def rb_images(chemin, ids, taille):
+    out = {}
+    for i in range(0, len(ids), 100):
+        try:
+            for d in js(f"https://thumbnails.roblox.com/v1/{chemin}=" + ",".join(map(str, ids[i:i+100])) + f"&size={taille}&format=Webp")["data"]:
+                if d.get("imageUrl"): out[d["targetId"]] = d["imageUrl"]
+        except Exception as e: print("images roblox :", repr(e)[:100])
+        time.sleep(0.3)
+    return out
+
+def rb_evenements(I):
+    """événements annoncés par les créateurs, en cours ou à venir"""
+    depuis = time.strftime("%Y-%m-%dT%H:00:00Z", time.gmtime()); ms = lambda s: int(datetime.datetime.fromisoformat(s.split("+")[0].split(".")[0].rstrip("Z") + "+00:00").timestamp() * 1000)
+    def un(i):
+        try: return [(i, e) for e in js(f"https://apis.roblox.com/virtual-events/v1/universes/{i}/virtual-events?limit=100&fromUtc={depuis}")["data"]]
+        except Exception: return []
+    with ThreadPoolExecutor(4) as ex: E = [x for r in ex.map(un, I) for x in r]
+    O, now = [], time.time() * 1000
+    for i, e in E:
+        a, z = ms(e["eventTime"]["startUtc"]), ms(e["eventTime"]["endUtc"])
+        if z <= now or a > now + 90 * 864e5 or e.get("eventStatus") != "active" or e.get("eventVisibility", "public") != "public": continue
+        O.append({"g": i, "id": e["id"], "n": re.sub(r"\s+", " ", e.get("displayTitle") or e["title"]).strip(), "d": re.sub(r"\s+", " ", e.get("displayDescription") or "").strip()[:220], "s": a, "e": z, "c": ((e.get("eventCategories") or [{}])[0]).get("category") or "", "m": ((e.get("thumbnails") or [{}])[0]).get("mediaId")})
+    M = rb_images("assets?assetIds", [x["m"] for x in O if x["m"]], "768x432")
+    for x in O:
+        m = x.pop("m")
+        if M.get(m): x["img"] = M[m]
+    return O
+
+def rb_badges():
+    """badges des jeux les plus joués, avec la part des joueurs qui les gagnent"""
+    d = ancien("rb"); I = list(dict.fromkeys(d["l"]["top"] + d["l"].get("fid", [])))
+    def un(i):
+        try: return i, [b for b in js(f"https://badges.roblox.com/v1/universes/{i}/badges?limit=100&sortOrder=Asc")["data"] if b.get("enabled")]
+        except Exception: return i, []
+    with ThreadPoolExecutor(3) as ex: R = [(i, L) for i, L in ex.map(un, I) if L]
+    if len(R) < 20: raise ValueError("badges Roblox illisibles")
+    M = rb_images("badges/icons?badgeIds", [b["id"] for _, L in R for b in L], "150x150"); c = lambda s, n: re.sub(r"\s+", " ", s or "").strip()[:n]
+    return {"b": {i: [[b["id"], c(b.get("displayName") or b["name"], 80), c(b.get("displayDescription"), 160), round(100 * (b["statistics"].get("winRatePercentage") or 0), 2), b["statistics"].get("awardedCount") or 0, M.get(b["id"], "")] for b in L] for i, L in R}}
 
 # ---------------- ARC Raiders ----------------
 MF = "https://metaforge.app/api/arc-raiders/"
@@ -952,7 +995,7 @@ def tft():
     pa = re.search(r"rls-(\d+\.\d+)", F["_metadata"].get("release") or "")
     return {"v": V, "set": st, "nom": {19: "Prismatic Tour"}.get(st, ""), "pa": pa[1] if pa else "", "c": c, "t": t, "i": I, "a": A, "n": n, "T": {"c": Tf, "t": tf, "i": If, "a": Af, "n": nf, "r": [F["roles"][x] for x in ro]}}
 
-SRC = {"tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+SRC = {"tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -962,6 +1005,7 @@ def main(force=(), seuls=()):
         o = ancien(k) if k in ("ow", "dl") else {}
         vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
         if (k == "dd" and not os.path.exists(os.path.join(C, "jeux_dden.json"))) or (k == "mh" and not os.path.exists(os.path.join(C, "jeux_mhen.json"))): vieux = True
+        if k == "rb" and "ev" not in ancien("rb"): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
