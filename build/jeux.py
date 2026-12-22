@@ -215,7 +215,7 @@ def valorant():
         AG.append({"id": re.sub(r"[^a-z0-9]", "", a["displayName"].lower()), "n": a["displayName"], "d": a.get("description"),
                    "role": (a.get("role") or {}).get("displayName"), "roleImg": (a.get("role") or {}).get("displayIcon"),
                    "img": a.get("displayIcon"), "full": a.get("fullPortrait"), "bg": a.get("backgroundGradientColors"),
-                   "ab": [{"s": x.get("slot"), "n": x.get("displayName"), "d": x.get("description"), "img": x.get("displayIcon")} for x in a.get("abilities") or [] if x.get("displayName")]})
+                   "ab": [{"s": x.get("slot"), "n": x.get("displayName"), "d": re.sub(r"</?[a-zA-Z]*>", "", x.get("description") or "").strip(), "img": x.get("displayIcon")} for x in a.get("abilities") or [] if x.get("displayName")]})
     AG.sort(key=lambda a: a["n"])
     W = []
     for w in js(A + "weapons?language=fr-FR")["data"]:
@@ -254,10 +254,26 @@ def lol():
         CH.append({"id": c["id"], "n": c["name"], "t": c.get("title"), "tags": c.get("tags"), "res": c.get("partype"), "info": c.get("info"),
                    "blurb": c.get("blurb"), "img": D + "img/champion/" + c["image"]["full"],
                    "ally": [txt(x) for x in c.get("allytips") or []], "enemy": [txt(x) for x in c.get("enemytips") or []],
-                   "st": {k2: st.get(k2) for k2 in ("hp", "hpperlevel", "mp", "armor", "spellblock", "attackdamage", "attackspeed", "movespeed", "attackrange")},
+                   "st": {k2: st.get(k2) for k2 in ("hp", "hpperlevel", "mp", "armor", "armorperlevel", "spellblock", "spellblockperlevel", "attackdamage", "attackdamageperlevel", "attackspeed", "movespeed", "attackrange")},
                    "p": {"n": (c.get("passive") or {}).get("name"), "d": txt((c.get("passive") or {}).get("description")), "img": D + "img/passive/" + ((c.get("passive") or {}).get("image") or {}).get("full", "")},
                    "sp": [{"n": s.get("name"), "d": txt(s.get("description")), "cd": s.get("cooldownBurn"), "img": D + "img/spell/" + s["image"]["full"]} for s in c.get("spells") or []]})
     CH.sort(key=lambda c: c["n"])
+    # Data Dragon donne 0 dégât gagné par niveau pour tout le monde : on lit la valeur dans les fichiers du jeu (une fois par patch)
+    if CH and not any(c["st"].get("attackdamageperlevel") for c in CH):
+        try: o = json.load(open(os.path.join(C, "jeux_lo.json"), encoding="utf-8")); vus = {c["id"]: c["st"].get("attackdamageperlevel") for c in o["champs"]} if o.get("v") == v else {}
+        except Exception: vus = {}
+        def gain(c):
+            if vus.get(c["id"]): return vus[c["id"]]
+            k = c["id"].lower()
+            try: b = js(f"https://raw.communitydragon.org/latest/game/data/characters/{k}/{k}.bin.json")
+            except Exception: return None
+            y = next((y for n, y in b.items() if n.lower() == f"characters/{k}/characterrecords/root"), None)
+            if not y: return None
+            x = y.get("damagePerLevelModifiable") or {}  # absent = 0 (Senna)
+            return round(x.get("baseValue") or 0, 3)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            for c, g in zip(CH, ex.map(gain, CH)): c["st"]["attackdamageperlevel"] = g
     it = js(D + "data/fr_FR/item.json")["data"]
     IT = []
     for k, i in it.items():
@@ -389,7 +405,8 @@ def main(force=False):
     rep = []
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
-        vieux = k == "cs" and os.path.exists(p) and '"weap":{' not in open(p, encoding="utf-8").read()
+        tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo") and os.path.exists(p) else ""  # copie d'avant un changement de format
+        vieux = bool(tx) and ((k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
         if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:
