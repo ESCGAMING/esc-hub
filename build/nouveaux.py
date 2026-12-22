@@ -179,7 +179,7 @@ def gta():
         if h: ch = w_clean(h[2]); continue
         ti = re.search(r"'''(.*?)'''\s*\n?(?:'''(.*?)''')?", ln, re.S)
         if ch and ti and ln.startswith("|-"):
-            n = w_clean(ti[1] + " " + (ti[2] or "")); de = w_clean(ln.split("\n|")[-1])
+            n = w_clean(ti[1] + " " + (ti[2] or "")); de = w_clean(re.split(r"\n\|\}", ln)[0].split("\n|")[-1])
             if n: M.append({"n": n, "c": ch, "d": de, "u": (re.search(r"\[\[([^|\]]+)", ti[1]) or [0, n])[1].replace(" ", "_")})
     if len(out["cars"]) < 100 or len(M) < 30: raise ValueError(f"wiki GTA illisible ({len(out['cars'])} véhicules, {len(M)} missions)")
     out["miss"] = M
@@ -374,6 +374,20 @@ def deadlock():
     try: ei = {i["id"]: i["name"] for i in js(DL + "assets/items?language=english")}
     except Exception: ei = {}
     for i in U: i["en"] = ei.get(i["id"], i["n"])
+    # ordre des compétences : les 14 premiers points, regroupés entre parties longues
+    def ordre(h):
+        sg = [byc[h["items"][f"signature{j}"]]["id"] for j in range(1, 5) if h["items"].get(f"signature{j}") in byc]
+        try: L = js(f"{DL}analytics/ability-order-stats?hero_id={h['id']}&min_matches=300")
+        except Exception: return h["id"], None
+        g = {}
+        for x in L:
+            a = x["abilities"][:14]
+            if len(a) == 14 and all(i in sg for i in a): v = g.setdefault("".join(str(sg.index(i)) for i in a), [0, 0]); v[0] += x["matches"]; v[1] += x["wins"]
+        t = sum(v[0] for v in g.values())
+        return h["id"], [[k, round(100 * v[0] / t, 1), round(100 * v[1] / v[0], 1)] for k, v in sorted(g.items(), key=lambda z: -z[1][0])[:3]] if t > 2000 else None
+    with ThreadPoolExecutor(3) as ex: OR = dict(ex.map(ordre, H))
+    for h in out:
+        if OR.get(h["id"]): h["ord"] = OR[h["id"]]
     # cette semaine comparée à la précédente
     try:
         now = int(time.time()) // 3600 * 3600; w = 7 * 86400
@@ -1009,7 +1023,7 @@ def main(force=(), seuls=()):
         f, age = SRC[k]; p = os.path.join(C, f"jeux_{k}.json")
         # copie faite avant l'ajout de l'évolution de la méta : à refaire
         o = ancien(k) if k in ("ow", "dl") else {}
-        vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
+        vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("ord" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
         if (k == "dd" and not os.path.exists(os.path.join(C, "jeux_dden.json"))) or (k == "mh" and not os.path.exists(os.path.join(C, "jeux_mhen.json"))): vieux = True
         if k == "rb" and "ev" not in ancien("rb"): vieux = True
         if k == "ar" and not any("rc" in i for i in ancien("ar").get("items") or []): vieux = True
