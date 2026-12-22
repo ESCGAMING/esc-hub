@@ -147,6 +147,27 @@ def generer(d, web):
         L = sorted([w for w in W if w["ty"] in TE], key=lambda w: w["p"])
         EN["cs2/armes"] = ("cs2/weapons", "CS2: price and base damage of every weapon", f"Price, side and base damage for all {len(L)} guns in Counter-Strike 2, read from the game files.", "Open the buy simulator",
             table(["", "Weapon", "Type", "Side", "Price", "Base damage"], [[im(w["img"], w["n"]), td(w["n"]), td(TE[w["ty"]]), td({"t": "T", "ct": "CT"}.get(w["s"], "Both")), td(f"${w['p']}", "n"), td(f"{w['d']:g}" + (f" × {w['nb']}" if w["nb"] > 1 else ""), "n")] for w in L]))
+    if (F.get("shop") or {}).get("entries") and any(x.get("en") for x in F["shop"]["entries"]):
+        E = [x for x in F["shop"]["entries"] if x.get("items") and x.get("en")]; S = {}
+        for x in E: S.setdefault(x["en"][1].strip() or "Other offers", []).append(x)
+        carten = lambda x: f'<div class="c"><img src="{e(x["items"][0].get("img") or x.get("img"))}" alt="{e(x["en"][0])}" loading="lazy"><b>{e(x["en"][0])}</b>{x["p"]:,} V-Bucks</div>'
+        EN["fortnite/boutique"] = ("fortnite/item-shop", "Fortnite item shop today", f"Everything on sale in today's Fortnite item shop: {len(E)} offers with pictures and V-Bucks prices.", "Shop with filters and wishlist",
+            "".join(f"<h2>{e(k)}</h2><div class=\"g\">{''.join(map(carten, v))}</div>" for k, v in S.items()))
+    if st:
+        RE = {"Contrôleur": "Controller", "Duelliste": "Duelist", "Initiateur": "Initiator", "Sentinelle": "Sentinel"}; C = ""
+        for m in sorted(st):
+            s = st[m]; top = sorted(s["pick"].items(), key=lambda x: -x[1])[:6]
+            C += f"<h2>{e(m)}</h2><p>Attack wins {s['atk']}% of rounds, defense {s['def']}% ({s['n']} maps played).</p>" + table(["", "Agent", "Role", "Pick rate"], [[im((ag.get(k) or {}).get("img"), k), td((ag.get(k) or {}).get("n", k)), td(RE.get((ag.get(k) or {}).get("role"), "")), td(f"{v}%", "n")] for k, v in top])
+        EN["valorant/meilleurs-agents-par-map"] = ("valorant/best-agents-by-map", "Valorant: best agents on every map", f"The agents pros pick most on {len(st)} Valorant maps, with attack and defense round win rates.", "Open the map guides", C)
+    for k, fr, ch, nom in (("wz", "warzone/armes-meta", "warzone/meta-weapons", "Warzone"), ("mw", "mw4/armes-meta", "mw4/meta-weapons", "Modern Warfare 4")):
+        x = (d.get("cod") or {}).get(k) or {}
+        if not x.get("top"): continue
+        WP = d["cod"].get("weapons") or {}; C = ""
+        for n, w in enumerate(x["top"], 1):
+            B = [b for b in (WP.get(w["url"]) or {}).get("builds", []) if (b["g"] == "Warzone") == (k == "wz")]
+            C += f"<h2>{n}. {e(w['n'])}</h2><p>{e(w['cls'])}" + (f" · picked by {e(w['pick'])} of players" if w.get("pick") else "") + "</p>"
+            if B: C += table(["Slot", "Attachment"], [[td(a[0]), td(a[1])] for a in B[0]["att"]]) + (f"<p>Build code: <b>{e(B[0]['code'])}</b></p>" if B[0].get("code") else "")
+        EN[fr] = (ch, f"{nom}: meta weapons and loadouts", f"The top {len(x['top'])} weapons in {nom} right now, with attachments and the build code to copy.", "See every loadout", C)
     if g.get("cars"):
         EN["gta-6/vehicules"] = ("gta-6/vehicles", "GTA 6: full vehicle list", f"All {len(g['cars'])} GTA 6 vehicles known so far, with maker, year and picture.", "Track my garage",
             table(["", "Vehicle", "Maker", "Year", "New?"], [[im(c.get("img"), c["n"]), td(c["n"]), td(c.get("manu")), td(c.get("make")), td("Yes" if c.get("new") else "")] for c in g["cars"]]))
@@ -186,7 +207,7 @@ def generer(d, web):
         lang = f' <a style="margin-left:auto" hreflang="{"fr" if en else "en"}" href="{R}{jum}/">{"Français" if en else "English"}</a>' if jum else ""
         nav = "".join(f'<a href="{R}{x[0]}/">{e(x[1])}</a>' for x in TOUT if x[0] != ch and x[7] == lg)
         src = SRC[ch.split("/")[1 if en else 0]]
-        if en: src = src.replace("Données et images :", "Data and pictures:").replace("Données :", "Data:").replace("fichiers du jeu suivis par", "game files tracked by").replace(", images ByMykel", ", pictures ByMykel").replace("classements publics de Roblox", "public Roblox charts").replace(", via ", ", through ")
+        if en: src = src.replace("Données et images :", "Data and pictures:").replace("Données :", "Data:").replace("fichiers du jeu suivis par", "game files tracked by").replace(", images ByMykel", ", pictures ByMykel").replace("classements publics de Roblox", "public Roblox charts").replace(", via ", ", through ").replace(" et vlr.gg (matchs pros)", " and vlr.gg (pro matches)")
         os.makedirs(os.path.join(web, *ch.split("/")), exist_ok=True)
         open(os.path.join(web, *ch.split("/"), "index.html"), "w", encoding="utf-8").write(f"""<!DOCTYPE html>
 <html lang="{lg}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ti)} · ESC</title>

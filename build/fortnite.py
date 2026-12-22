@@ -54,6 +54,15 @@ def shop():
         if tracks:
             o["tracks"] = [{"id": t.get("id"), "n": t.get("title"), "ar": t.get("artist"), "img": t.get("albumArt")} for t in tracks]
         out.append(o)
+    # noms anglais, pour la page anglaise de la boutique
+    try:
+        en = {e.get("offerId"): e for e in get(API + "/v2/shop?language=en")["data"].get("entries") or []}
+        for o in out:
+            e = en.get(o["o"]) or {}; i = (e.get("brItems") or [{}])[0]
+            n = (e.get("bundle") or {}).get("name") or i.get("name")
+            if n: o["en"] = [n, (e.get("layout") or {}).get("name") or ""]
+    except Exception as x:
+        print("noms anglais de la boutique :", repr(x)[:120])
     return {"date": d.get("date"), "vb": d.get("vbuckIcon"), "entries": out}
 
 def news():
