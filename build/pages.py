@@ -90,6 +90,7 @@ def generer(d, web):
     # ---- GTA 6, Roblox, ARC Raiders, Overwatch, Deadlock ----
     v1 = lambda x, u=" %": "" if x is None else f"{x:.1f}".replace(".", ",") + u
     mil = lambda x: f"{x:,}".replace(",", " ")
+    MCP = {}
     g = d.get("g6") or {}
     if g.get("cars"):
         P.append(("gta-6/vehicules", "GTA 6 : la liste de tous les véhicules", f"Les {len(g['cars'])} véhicules de GTA 6 connus à ce jour, avec leur marque, leur année et leur photo.", "g6_cars", "Cocher les véhicules de mon garage",
@@ -99,6 +100,16 @@ def generer(d, web):
             if m["c"] != ch: C += ("</ol>" if ch else "") + f"<h2>{e(m['c'])}</h2><ol>"; ch = m["c"]
             C += f"<li>{e(m['n'])}</li>"
         P.append(("gta-6/missions", "GTA 6 : la liste des missions, sans spoiler", f"Les {len(g['miss'])} missions de GTA 6 déjà répertoriées, chapitre par chapitre, avec une liste à cocher. Aucun résumé n'est affiché ici.", "g6_miss", "Cocher mes missions", C + "</ol>", None))
+    gm = d.get("g6m") or {}
+    if gm.get("p"):
+        ck = [c[0] for c in gm["c"]]; import collections as _co; nb = _co.Counter(x[0] for x in gm["p"]); lieu = lambda x: gm["a"][x[5]] or "Leonida"
+        SF = sorted([x for x in gm["p"] if ck[x[0]] == "safes" and len(x) > 6 and x[6] >= 0 and gm["t"][x[6]][0].startswith("Code ")], key=lieu)
+        gsa = lambda l: table(["Code", ("Quartier", "Area")[l]], [[td(gm["t"][x[6]][0][5:]), td(lieu(x))] for x in SF])
+        gco6 = lambda l: table(["", ("Collection", "Collectible")[l], ("Nombre", "Count")[l]], [[td(c[2]), td(c[5] if l else c[3]), td(nb[i], "n")] for i, c in enumerate(gm["c"]) if c[1] in (0, 1, 3, 4) and nb[i]])
+        P.append(("gta-6/codes-des-coffres", "GTA 6 : les codes des coffres-forts", f"Les {len(SF)} codes de coffres déjà trouvés dans GTA 6, avec leur quartier. Les {nb[ck.index('safes')]} coffres sont sur la carte.", "g6_safe", "Voir les coffres sur la carte", gsa(0), None))
+        P.append(("gta-6/objets-a-collectionner", "GTA 6 : la liste de tous les objets à collectionner", "Combien d'objets à trouver dans chaque collection de GTA 6 : flamants, doublons, météorites, cartes, sauts de cascade et coffres.", "g6_coll", "Suivre mon avancement", gco6(0), None))
+        MCP["g6_sa"] = ("gta-6/codes-des-coffres", ("gta-6/safe-codes", "GTA 6: every known safe code", f"The {len(SF)} safe codes found so far in GTA 6, with their area.", "See the safes on the map", gsa(1)))
+        MCP["g6_co"] = ("gta-6/objets-a-collectionner", ("gta-6/collectibles", "GTA 6: every collectible and how many there are", "How many items to find in each GTA 6 collection: flamingos, doubloons, meteorites, cards, stunt jumps and safes.", "Track my progress", gco6(1)))
     rb = d.get("rb") or {}
     if (rb.get("l") or {}).get("top"):
         G = {x["id"]: x for x in rb["games"]}; T = [G[i] for i in rb["l"]["top"] if i in G]
@@ -126,7 +137,7 @@ def generer(d, web):
             table(["", "Héros", "Victoires", "Présence", "Fort contre"], [[im(h["sm"] or h["img"], h["n"]), td(h["n"]), td(v1(h["wr"]), "n"), td(v1(h["pr"]), "n"), td(fort(h))] for h in L]), L[0]["img"]))
 
     # ---- Minecraft ----
-    mc = d.get("mc") or {}; MCP = {}
+    mc = d.get("mc") or {}; MCP = MCP
     if mc.get("o"):
         MN = {i[0]: i for i in mc["it"]}
         OR = [("diamond", "Diamant", "Diamond", "Partout", "Everywhere"), ("iron", "Fer", "Iron", "Partout", "Everywhere"), ("gold", "Or", "Gold", "Hors des badlands", "Outside badlands"), ("gold_x", "Or (badlands)", "Gold (badlands)", "Badlands", "Badlands"), ("redstone", "Redstone", "Redstone", "Partout", "Everywhere"), ("lapis", "Lapis-lazuli", "Lapis lazuli", "Partout", "Everywhere"),
@@ -428,7 +439,7 @@ def generer(d, web):
 
     SRC = {"brawl-stars": "Données : fichiers du jeu, Brawl Stars Wiki (CC BY-SA). Brawl Stars © Supercell. Contenu ni affilié, ni approuvé par Supercell.", "codes-gratuits": "Sources : hoyo-codes, ennead.cc. Jeux © HoYoverse.", "free-codes": "Sources: hoyo-codes, ennead.cc. Games © HoYoverse.", "endfield": "Données : EndfieldData. Arknights: Endfield © Hypergryph / Gryphline. Site de fans non officiel.", "wuthering-waves": "Données : encore.moe et WutheringWaves_Data. Wuthering Waves © Kuro Games. Site de fans non officiel.", "rust": "Données : rust-items-json (MIT). Rust © Facepunch Studios. ESC n’est ni affilié ni soutenu par Facepunch.", "palworld": "Données : palstudio (GPL-3.0). Palworld © Pocketpair, Inc. ESC n’est pas affilié à Pocketpair.", "dota-2": "Données : dota2.com et OpenDota. Dota 2 © Valve. ESC n’est pas affilié à Valve.", "path-of-exile-2": "Données : RePoE (licence MIT), prix : poe.ninja. Path of Exile 2 © Grinding Gear Games. ESC n’est pas affilié à Grinding Gear Games.", "teamfight-tactics": "Données : Riot Games (Data Dragon), MetaTFT. Teamfight Tactics © Riot Games. ESC n’est pas soutenu par Riot Games.", "honkai-star-rail": "Données : StarRailRes (AGPL-3.0), hoyo-codes, ennead.cc. Honkai: Star Rail © HoYoverse.", "genshin-impact": "Données : genshin-db (MIT), hoyo-codes, ennead.cc. Genshin Impact © HoYoverse.", "warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
-           "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
+           "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Carte : <a href=\"https://gta6help.com/map/data/\">GTA6Help</a> et <a href=\"https://map.gtadb.org\">gtadb.org</a> (CC BY 4.0), <a href=\"https://jeanropke.github.io/GTAVIMap/\">GTAVIMap</a>. Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}
     JEN = f"{now.day} {'January February March April May June July August September October November December'.split()[now.month-1]} {now.year}"
     TOUT = [(ch, ti, ds, tab, bt, corps, img, "fr", EN[ch][0] if ch in EN else None) for ch, ti, ds, tab, bt, corps, img in P]

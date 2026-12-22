@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen"):
+for _g in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -154,7 +154,12 @@ try:
 except Exception as _x: print("noms anglais :", _x)
 # Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
-_lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen") if d.get(k)}
+if d.get("g6m"):  # carte de GTA 6 : vue d'ensemble dans les données, morceaux détaillés à côté (media/g6a)
+    d["g6m"]["vu"] = "data:image/webp;base64," + base64.b64encode(open(os.path.join(B, "carte_g6", "vue.webp"), "rb").read()).decode()
+    d["g6m"]["tu"] = sorted(f[:-5] for f in os.listdir(os.path.join(B, "carte_g6")) if re.match(r"[ab]\d+_\d+\.webp$", f))
+    d["g6m"]["b"] = "media/g6a/" if WEB else "https://escgaming.github.io/esc-hub/media/g6a/"
+    if WEB: shutil.copytree(os.path.join(B, "carte_g6"), os.path.join(WEB, "media", "g6a"), dirs_exist_ok=True)
+_lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}

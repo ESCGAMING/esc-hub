@@ -486,8 +486,20 @@ def dbd():
                 m = difflib.get_close_matches(pre + k2, [g for g in G if g.startswith(pre)], 1, .9)
                 if m and re.sub(r"\D", "", m[0]) == re.sub(r"\D", "", pre + k2): p = G[m[0]]; flou.append((en, m[0]))
             if p: BES[p] = px; return p
+        for d in dossiers:
+            d = d if d.startswith(("perks", "characters")) else d.split("/")[0]; p = T2.get(d + "|" + k) or T2.get(d + "|" + k2)
+            if p: BES[p] = px; return p
         return ""
     BES = {}
+    # contenu récent absent du premier dépôt : deux autres dépôts d'images (licence MIT)
+    R2, T2 = ["twodentz/dbd-randomiser", "flexeykinDev/dbd-perk-randomizer"], {}
+    for r in R2:
+        try:
+            h = js(f"https://api.github.com/repos/{r}/commits?per_page=1")[0]["sha"]
+            for x in js(f"https://api.github.com/repos/{r}/git/trees/{h}?recursive=1")["tree"]:
+                m = re.search(r"/(perks/killer|perks/survivor|killers|survivors|loadout/addon|loadout/item|loadout/offering)/([^/]+)\.(?:png|webp)$", "/" + x["path"])
+                if m: T2.setdefault({"killers": "characters/killer", "survivors": "characters/survivor", "loadout/addon": "addons"}.get(m[1], m[1].replace("loadout/item", "items").replace("loadout/offering", "offerings")) + "|" + nz(m[2]), f"@{r}@{h}@{x['path']}")
+        except Exception as x: print("dbd, images de secours :", repr(x)[:120])
     # termes officiels relevés dans les textes français du jeu
     KW = {"haste": "Rapidité", "exhausted": "Épuisement", "broken": "Brisé", "exposed": "À découvert", "undetectable": "Indétectable", "oblivious": "Inconscient", "endurance": "Endurance", "hindered": "Entrave", "blindness": "Aveuglement", "elusive": "Insaisissable", "hemorrhage": "Hémorragie", "mangled": "Estropiement", "deepwound": "Blessure profonde"}
     KWE = {"deepwound": "Deep Wound"}
@@ -525,7 +537,7 @@ def dbd():
     assert len(P) > 250 and len(C) > 80 and all(len(c.get("a", [1])) for c in C), "données incomplètes"
     def dl(p):
         from PIL import Image
-        with urllib.request.urlopen(urllib.request.Request(f"https://raw.githubusercontent.com/{R}/{sha}/" + urllib.parse.quote(p), headers={"User-Agent": UA}), timeout=40) as r: a = Image.open(io.BytesIO(r.read())).convert("RGBA")
+        with urllib.request.urlopen(urllib.request.Request("https://raw.githubusercontent.com/" + (urllib.parse.quote("/".join(p[1:].split("@", 2))) if p[0] == "@" else f"{R}/{sha}/" + urllib.parse.quote(p)), headers={"User-Agent": UA}), timeout=40) as r: a = Image.open(io.BytesIO(r.read())).convert("RGBA")
         a.thumbnail((BES[p], BES[p]), Image.LANCZOS); b = io.BytesIO(); a.save(b, "WEBP", quality=66, alpha_quality=60, method=6); return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
     def un(p):
         try: return p, dl(p)
@@ -653,7 +665,18 @@ def warframe():
     except Exception as x:
         live = old.get("live") or {}
         if "-v" in sys.argv: print("état officiel :", repr(x)[:150])
-    if frais: old["live"] = live; old.pop("at", None); return old
+    def noms():   # noms français officiels des récompenses d'alerte et d'invasion
+        try:
+            f, e = [{x["uniqueName"]: x for x in js(A + f"items?language={l}&only=uniqueName,name,category")} for l in ("fr", "en")]; ok = re.compile(r"/(MiscItems|Research|Components|ShipDecos|Consumables|Restoratives|Gems|Plants|Items/Fish|Eidolon|Solaris|Deimos|Fusion\w*|Resources?)/"); r = {}
+            for k, x in f.items():
+                z = (x.get("name") or "").strip(); q = (e.get(k) or {}).get("name")
+                if z and z != q and len(z) < 60 and x.get("category") in ("Misc", "Resources", "Gear") and ok.search(k): r[k.rsplit("/", 1)[-1]] = z.capitalize() if z.isupper() else z[0].upper() + z[1:]
+            return r
+        except Exception: return old.get("fr") or {}
+    if frais:
+        old["live"] = live; old.pop("at", None)
+        if not old.get("fr"): old["fr"] = noms()
+        return old
     with ThreadPoolExecutor(3) as ex: ff, fe, wf_, we, mf, me, wo = ex.map(lambda u: js(A + u), ["warframes?language=fr", "warframes", "weapons?language=fr", "weapons", "mods?language=fr", "mods", "pc"])
     rd = {}
     for pl, N in js("https://drops.warframestat.us/data/missionRewards.json")["missionRewards"].items():
@@ -706,7 +729,7 @@ def warframe():
     T = lambda L: {ID(x): [net(x.get("description")), net(x.get("passiveDescription"))] + [net(a.get("description")) for a in x.get("abilities") or []] for x in L if x.get("name")}
     json.dump({"f": T(fe.values()), "w": {ID(x): net(x.get("description")) for x in we.values()}}, open(os.path.join(C, "jeux_waen.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     iso = lambda s: int(__import__("datetime").datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1000)
-    return {"f": FR, "w": WE, "m": MO, "T": {"f": T(ff), "w": {ID(x): net(x.get("description")) for x in wf_ if x.get("name")}}, "rd": rd, "rl": rl, "live": live, "base": int(time.time() * 1000),
+    return {"fr": noms(), "f": FR, "w": WE, "m": MO, "T": {"f": T(ff), "w": {ID(x): net(x.get("description")) for x in wf_ if x.get("name")}}, "rd": rd, "rl": rl, "live": live, "base": int(time.time() * 1000),
         "cy": {"va": [iso(wo["vallisCycle"]["expiry"]), 1 if wo["vallisCycle"]["isWarm"] else 0], "za": [iso(wo["zarimanCycle"]["expiry"]), 1 if wo["zarimanCycle"]["state"] == "corpus" else 0], "du": [iso(wo["duviriCycle"]["expiry"]), wo["duviriCycle"]["state"]], "ce": [iso(wo["cetusCycle"]["expiry"]), 1 if wo["cetusCycle"]["isDay"] else 0], "ea": [iso(wo["earthCycle"]["expiry"]), 1 if wo["earthCycle"]["isDay"] else 0]}}
 
 # ---------------- Genshin Impact (genshin-db, MIT ; codes hoyo-codes.seria.moe ; calendrier api.ennead.cc) ----------------
@@ -1956,7 +1979,54 @@ def codes():
     # jour où le site a vu chaque code pour la première fois ; 0 = déjà là au premier relevé de ce jeu
     return {"g": g, "vu": {f"{k}:{c[0]}": vu.get(f"{k}:{c[0]}", j if any(x.startswith(k + ":") for x in vu) else 0) for k in g for c in g[k]}}
 
-SRC = {"cx": (codes, 0), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- GTA 6 : carte (lieux GTA6Help CC BY 4.0, GTAVIMap, gtadb.org CC BY 4.0) ----------------
+G6_G = [["À collectionner", "🏆"], ["Cartes à collectionner", "🃏"], ["Activités", "🎯"], ["Cascades et courses", "🏁"], ["Crime", "💰"], ["Véhicules et trajets", "🚗"], ["Boutiques", "🛍️"], ["Manger et boire", "🍔"], ["Lieux et bâtiments", "🏙️"]]
+# catégorie : (groupe, icône, pluriel, singulier affiché à la place d'un nom générique)
+G6_C = {"meteorites": (0, "☄️", "Météorites", "Fragment de météorite"), "cocaine-flamingos": (0, "🦩", "Flamants à la cocaïne", "Flamant à la cocaïne"), "scoop-containers": (0, "🧊", "Conteneurs SCOOP", "Conteneur SCOOP"), "doubloons": (0, "🪙", "Doublons", "Doublons"), "ahol-street-art": (0, "🎨", "Œuvres d’Ahol", ""), "murals": (0, "🖼️", "Fresques 1010", "Fresque 1010"), "underwater": (0, "🤿", "Découvertes sous-marines", ""), "waink-scans": (0, "📡", "Scans WAiNK", ""), "reading": (0, "📚", "Magazines, livres et BD", ""), "style-magazines": (0, "💇", "Magazines de style", ""), "tattoo-magazines": (0, "🐉", "Magazines de tatouage", ""), "luxury-watches": (0, "⌚", "Montres de luxe", ""), "book-swaps": (0, "📖", "Boîtes à livres", "Boîte à livres"), "playlists": (0, "🎵", "Playlists uniques", "Playlist unique"), "kenton-treasures": (0, "🗝️", "Trésors de Kenton", ""), "meditations": (0, "🧘", "Lieux de méditation", ""), "easter-eggs": (0, "👽", "Secrets et mystères", ""),
+ **{"cards-" + k: (1, "🃏", v, "") for k, v in {"jack-of-hearts": "Danseuses de Jack of Hearts", "nine1nine": "Danseuses de NINE1NINE", "delights": "Danseuses de Delights", "hooker": "America’s Next Top Hooker", "ratface": "The Legends of Ratface", "eduni": "Ed Comics Universe", "amhero": "Right Wing America’s Hero", "bywrestling": "Backyard Wrestling", "clubfutbol": "Vice City Club de Futbol", "flamingos": "Vice City Flamingos", "manatees": "Vice City Manatees", "narcos": "Vice City Narcos", "penetrators": "Liberty City Penetrators", "swingers": "Liberty City Swingers", "wrath": "Liberty City Wrath", "corkers": "Los Santos Corkers", "panic": "Los Santos Panic", "pounders": "Los Santos Pounders"}.items()},
+ "random-events": (2, "❗", "Événements aléatoires", ""), "unique-weapons": (2, "🔫", "Armes uniques", ""), "rare-animals": (2, "🐊", "Animaux rares", ""), "car-meets": (2, "🚙", "Rassemblements auto", ""), "basketball": (2, "🏀", "Paniers de basket", "Panier de basket"), "pool": (2, "🎱", "Billards", "Billard"), "arcade": (2, "🕹️", "Bornes d’arcade", "Borne d’arcade"), "fishing": (2, "🎣", "Coins de pêche", ""), "shooting-ranges": (2, "🎯", "Stands de tir", ""), "gyms": (2, "🏋️", "Salles de sport", ""), "golf": (2, "⛳", "Golfs", ""), "mini-golf": (2, "🏌️", "Mini-golfs", ""),
+ "stunt-jumps": (3, "🛹", "Sauts de cascade", "Saut de cascade"), "under-the-bridge": (3, "🌉", "Passages sous les ponts", "Passage sous un pont"), "knife-flights": (3, "✈️", "Vols sur la tranche", "Vol sur la tranche"), "base-jumps": (3, "🪂", "Sauts en parachute", "Saut en parachute"), "drone-races": (3, "🚁", "Courses de drones", ""), "races": (3, "🏁", "Courses", ""), "race-challenges": (3, "⏱️", "Défis de course", ""),
+ "safes": (4, "🔒", "Coffres-forts", "Coffre-fort"), "towable-atms": (4, "🏧", "Distributeurs à arracher", "Distributeur à arracher"), "banks": (4, "🏦", "Banques", ""), "jewelry-stores": (4, "💎", "Bijouteries", ""), "payday-loans": (4, "💵", "Prêteurs", ""), "illegal-operations": (4, "🌿", "Trafics", ""), "criminal-compounds": (4, "🏚️", "Repaires criminels", ""), "contacts": (4, "🤝", "Contacts", ""), "pawn-shops": (4, "🧾", "Prêteurs sur gages", ""),
+ "standout-vehicles": (5, "🏎️", "Véhicules remarquables", ""), "contact-cars": (5, "🔑", "Voitures pour Randy, Moses et Wyman", ""), "mod-shops": (5, "🔧", "Ateliers de personnalisation", ""), "pay-n-spray": (5, "🧴", "Pay ’n’ Spray", ""), "garages": (5, "🅿️", "Garages", ""), "gas-stations": (5, "⛽", "Stations-service", ""), "ev-chargers": (5, "🔌", "Bornes électriques", "Borne électrique"), "car-washes": (5, "🫧", "Stations de lavage", ""), "train-stations": (5, "🚆", "Gares", ""), "ferry-terminals": (5, "⛴️", "Embarcadères", ""), "bus-stops": (5, "🚌", "Arrêts de bus", "Arrêt de bus"),
+ "gun-stores": (6, "🔫", "Armureries", ""), "convenience-stores": (6, "🏪", "Supérettes", ""), "liquor-stores": (6, "🍾", "Magasins d’alcool", ""), "electronics": (6, "📱", "Électronique", ""), "barbers": (6, "💈", "Coiffeurs et beauté", ""), "tattoos": (6, "🖋️", "Tatoueurs", ""), "atms": (6, "💳", "Distributeurs", "Distributeur"), "casual-street": (6, "👕", "Vêtements de ville", ""), "sportswear": (6, "🎽", "Vêtements de sport", ""), "formal": (6, "👔", "Tenues habillées", ""), "souvenir-swimwear": (6, "🩱", "Souvenirs et maillots", ""), "thrift": (6, "🧥", "Friperies", ""), "footwear": (6, "👟", "Chaussures", ""),
+ "bars-clubs": (7, "🍸", "Bars et clubs", ""), "cafes": (7, "☕", "Cafés et plats à emporter", ""), "fast-food": (7, "🍔", "Fast-foods", ""), "street-food": (7, "🌭", "Stands et kiosques", ""),
+ "safehouses": (8, "🏠", "Planques", ""), "sights": (8, "📸", "Curiosités", ""), "airports": (8, "🛫", "Aéroports", ""), "public-services": (8, "🚓", "Police, hôpitaux et prisons", ""), "marinas": (8, "⚓", "Marinas", ""), "landmark-named": (8, "🏢", "Bâtiments nommés", ""), "landmark-real": (8, "📍", "Inspirés de vrais lieux", "")}
+G6_N = {"Attempted Carjacking": "Tentative de car-jacking", "Broken-Down Car": "Voiture en panne", "Bud the Alien Hunter": "Bud, le chasseur d’aliens", "Corrupt Police Shakedown": "Racket de policiers corrompus", "Sobriety Test": "Test d’alcoolémie", "Gang Execution": "Exécution de gang", "Street Ambush": "Embuscade dans la rue", "Couch Trap": "Le piège du canapé", "Informal Target Practice": "Tir improvisé", "Bear Encounter": "Rencontre avec un ours", "Polar Bear Protest": "Manifestation pour les ours polaires", "Van Stuck in the Mud": "Van embourbé", "Tow Truck Scuffle": "Bagarre avec une dépanneuse", "Hunting Accident": "Accident de chasse", "Overpass Vandals": "Vandales sur le pont", "Bridge Jumpers": "Sauteurs du pont", "Kolt & Associates Ambush": "Embuscade de Kolt & Associates", "Burning Car Crash": "Accident et voiture en feu", "Skunk Ape Traces": "Traces du Skunk Ape", "Banana Holdup": "Braquage à la banane", "Roadside Arrest": "Arrestation au bord de la route", "Jet Ski Dog Destination": "Le chien en jet-ski", "Drive-Thru Argument": "Dispute au drive", "Drive-By Shooting": "Fusillade en voiture", "Escape from a Police Stop": "Fuite d’un contrôle de police", "Haunted Road": "Route hantée", "Police Raid": "Descente de police", "Suspicious Abandoned Car": "Voiture abandonnée suspecte", "VR Gamer": "Joueur en réalité virtuelle", "Van Cargo Robbery": "Vol de cargaison dans un van", "Influencer on the Bridge": "Influenceur sur le pont", "Police Drug Bust": "Saisie de drogue", "M7 Gang Initiation": "Initiation du gang M7", "Drunk on a Police Car": "Ivrogne sur une voiture de police", "Botched Robbery": "Braquage raté", "Police Pursuit of the Fox": "La police poursuit le renard", "Roadside Police Search": "Fouille au bord de la route", "Mobility Scooter Robber": "Voleur en scooter médical", "Swamp Witch": "Sorcière du marais", "Late-Night Unloading": "Déchargement nocturne", "Gasoline Bath": "Bain d’essence", "Bank Robbery Getaway": "Fuite après un braquage de banque", "Package Delivery": "Livraison de colis", "Drunken Sea Captain": "Capitaine ivre", "Paleo Bro": "L’adepte du paléo", "Influencers Looking for Trouble": "Influenceurs en quête d’ennuis", "Smuggling Plane Crash": "Crash d’un avion de contrebande", "Crop Dusting Job": "Épandage aérien", "Escaped Prisoners": "Prisonniers évadés", "Car Dealership Theft": "Vol chez un concessionnaire", "Store Holdup": "Braquage de magasin", "Lab Explosion": "Explosion d’un labo", "Mobility Scooter Race": "Course de scooters médicaux", "Smash and Grab": "Casse à la va-vite", "Chimpanzee Sanctuary Protest": "Manifestation au refuge des chimpanzés", "Influencer on the Antenna": "Influenceur sur l’antenne", "Caravan Fight": "Bagarre au camping", "Store Hostage Rescue": "Prise d’otages dans un magasin", "Missing Wife": "L’épouse disparue",
+ "Tiger Grouper": "Mérou tigre", "Black Grouper": "Mérou noir", "Hogfish": "Labre capitaine", "Largemouth Bass": "Black-bass à grande bouche", "Black Drum": "Grand tambour", "Channel Catfish": "Barbue de rivière", "Yellowfin Tuna": "Thon jaune", "Cobia": "Cobia", "Mahi-Mahi": "Mahi-mahi", "Green Moray Eel": "Murène verte", "Red Lionfish": "Rascasse volante", "Great Barracuda": "Grand barracuda", "Spotted Moray Eel": "Murène tachetée", "American Eel": "Anguille d’Amérique", "Bluegill": "Crapet arlequin", "Atlantic Herring": "Hareng de l’Atlantique", "Greater Amberjack": "Sériole couronnée", "Striped Bass": "Bar rayé",
+ "Selfie Circle": "Cercle des selfies", "Kraken Sculpture": "Sculpture de kraken", "Aquatic Bones": "Ossements", "Sunken Fighter Plane": "Avion de chasse coulé", "Sailboat Wreck": "Épave de voilier", "Sunken Yacht": "Yacht coulé", "Wrecked Sailing Ship": "Épave de grand voilier", "Trolley Car Reefs": "Récif de tramways", "Sunken Helicopter": "Hélicoptère coulé", "Freighter Wreck": "Épave de cargo", "Submerged Fishing Boat": "Bateau de pêche immergé", "Underwater Hotel": "Hôtel sous-marin", "Old Shipwreck": "Vieille épave", "Sunken Passenger Jet": "Avion de ligne coulé", "Sunken Fishing Vessel": "Chalutier coulé", "Wrecked Submarine": "Épave de sous-marin", "Coral Farm": "Ferme de corail", "Downed Private Jet": "Jet privé coulé", "Wrecked Galleon": "Épave de galion",
+ "Waterfall Meditation": "Méditation de la cascade", "Water Wheel Meditation": "Méditation de la roue à eau", "Jutting Cliff Meditation": "Méditation de la falaise", "Red Rocks Meditation": "Méditation des roches rouges", "Seaside Meditation": "Méditation du bord de mer", "Swamp Meditation": "Méditation du marais", "Bridge": "Pont", "Train Bridge": "Pont ferroviaire", "Bus Stop": "Arrêt de bus", "Prison Building": "Bâtiment de la prison", "Abandoned Church": "Église abandonnée", "Abandoned Hovercraft": "Aéroglisseur abandonné", "Airfield": "Aérodrome", "Jason's House": "Maison de Jason"}
+G6_T = {"Likely the encounter that can pay": "Sans doute la rencontre qui peut rapporter le fusil Hunter’s Laird 350 : deux chasseurs, dont un blessé, à conduire à l’hôpital. Pas toujours active.", "Approximate position": "Position approximative.", "Search area": "Zone de recherche : l’animal se déplace.", "Ultimate Edition owners only": "Réservé à l’Ultimate Edition.", "Where the Cursed Knife": "Début du mystère du couteau maudit. D’après des joueurs : viens vers minuit, avant 4 h, lis le journal de bord dans la maison au nord-ouest, puis prends un bateau vers l’est dans la brume.", "The Assassin Nipper": "L’Assassin Nipper .38, un pistolet silencieux, serait dans une trappe cachée de cette épave. Gratuit, dès le chapitre 1.", "Only shows up if": "N’apparaît que si tu as sauté la première méditation de Lucia, chez Jason, au chapitre 1.", "The Kingfishers W-22": "Le fusil Kingfishers W-22 serait ici, dans une caisse d’armes du grand bâtiment près des quais.", "Reported: the logbook": "Le journal de bord du couteau maudit serait dans cette maison, au nord-ouest du phare St. Lucia."}
+def gta6carte():
+    import csv, io, statistics
+    R = "https://raw.githubusercontent.com/clientswebynite-blip/gta6-leonida-data/"
+    sha = js("https://api.github.com/repos/clientswebynite-blip/gta6-leonida-data/commits?per_page=1")[0]["sha"]
+    with urllib.request.urlopen(urllib.request.Request(R + sha + "/data/map/places.csv", headers={"User-Agent": UA}), timeout=60) as r: L = list(csv.DictReader(io.StringIO(r.read().decode("utf-8-sig"))))
+    cats = list(G6_C); ci = {k: i for i, k in enumerate(cats)}; en = {}
+    N, A, T, V = {}, {"": 0}, {}, {}; ix = lambda D, k: D.setdefault(k, len(D)); P = []; ar = {}; inconnu = set()
+    for x in L:
+        k = x["category"]
+        if k == "landmark-unnamed": continue
+        if k not in ci: inconnu.add(k); continue
+        en[k] = x["categoryName"]; n = x["name"].strip(); real = x["realPlace"].strip()
+        if n == "Unnamed building" and not real: continue
+        gen = G6_C[k][3] and (n.lower().rstrip("s") in en[k].lower() or n in ("Cocaine Flamingo", "Scoop Crate", "Doubloons", "Safe", "ATM (Towable)", "ATMs", "Electric chargers", "Arcade machines", "Knife Flight", "Meteorite Fragment", "Base jump", "Stunt jump"))
+        a = x["area"] or x["near"]; X, Y = round(float(x["x"])) + 12288, 12288 - round(float(x["y"]))
+        note = x["note"].strip(); key = x["key"]; key = key.rsplit("-", 1)[1] if key.startswith("game:") else key.replace("gtadb:", "").replace("gta6help:", "")
+        p = [ci[k], X, Y, key, -1 if gen else ix(N, n), ix(A, a)]
+        if note or real: p.append(ix(T, note) if note else -1)
+        if real: p.append(ix(V, real.removesuffix(", USA")))
+        P.append(p)
+        if a and x["source"] == "gtadb":
+            z = [s.strip() for s in a.split(",")]; ar.setdefault((0, z[-1]), []).append((X, Y))
+            if len(z) > 1: ar.setdefault((1, z[-2] if z[-1] in ("Vice City", "Vice Beach") else z[0]), []).append((X, Y))
+    if inconnu: print("gta6 : catégories inconnues", inconnu)
+    keys = [p[3] for p in P]; assert len(P) > 7000 and len(set(keys)) == len(keys), ("carte GTA 6 incomplète", len(P), len(keys) - len(set(keys)))
+    lb = [[n, round(statistics.median(a for a, _ in v)), round(statistics.median(b for _, b in v)), 1 if "Raceway" in n else l] for (l, n), v in ar.items() if len(v) >= (40 if l == 0 else 18) and not re.search(r"County|Route|Highway|Expressway|Causeway|\bAve|\bSt$|\bBlvd|\d", n)]
+    mois = max(x["lastChecked"] for x in L)
+    note = lambda t: "Code " + t[5:] if t.startswith("Code ") else next((v for k, v in G6_T.items() if t.startswith(k)), t)
+    return {"maj": mois, "g": G6_G, "c": [[k, *G6_C[k][:4], en.get(k, "")] for k in cats], "n": list(N), "f": {str(i): G6_N[n] for n, i in N.items() if n in G6_N}, "a": list(A), "t": [[t, note(t)] for t in T], "v": list(V), "p": P, "lb": lb}
+
+SRC = {"cx": (codes, 0), "g6m": (gta6carte, 12), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 4), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
