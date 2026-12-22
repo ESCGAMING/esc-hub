@@ -1597,7 +1597,26 @@ def palworld():
     W("pwen", T["en"]); W("pwo", {"i": it, "b": bu, "t": te, "m": mis, "x": ex, "ic": {k: v for k, v in ico.items() if v}, "T": O["fr"]}); W("pwoen", O["en"])
     return {"sha": sha, "p": pals, "u": uniq, "k": sk, "a": pa, "m": M, "e": {k: v["color"] for k, v in EL.items()}, "mi": mi, "T": T["fr"]}
 
-SRC = {"pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- codes gratuits de tous les jeux (hoyo-codes.seria.moe, api.ennead.cc) ----------------
+def codes():
+    old = ancien("cx"); vu = old.get("vu") or {}; g = {}; j = int(time.time() // 86400)
+    for k in ("gi", "sr"): g[k] = [c for c in ((ancien(k).get("live") or {}).get("co") or [])]
+    def lots(s):
+        o = []
+        for z in re.split(r"\s*;\s*", s):
+            m = re.match(r"(.+?)\s*[x×*]\s*([\d,]+)$", z.strip())
+            if m: o.append([m[1].strip()] * 2 + [int(m[2].replace(",", ""))])
+        return o
+    try: a = {x["code"].strip(): x.get("rewards") or "" for x in js("https://hoyo-codes.seria.moe/codes?game=nap")["codes"] if x.get("status") == "OK"}
+    except Exception: a = {}
+    try: b = {x["code"].strip(): "; ".join(x.get("rewards") or []) for x in js("https://api.ennead.cc/mihoyo/zenless/codes")["active"]}
+    except Exception: b = {}
+    g["zz"] = [[c, lots(b.get(c) or "") or lots(a.get(c) or ""), (c in a) + (c in b)] for c in dict.fromkeys([*a, *b]) if re.fullmatch(r"[A-Za-z0-9]{6,30}", c)] or (old.get("g") or {}).get("zz") or []
+    if not any(g.values()): raise ValueError("aucun code")
+    # jour où le site a vu chaque code pour la première fois ; 0 = déjà là au premier relevé de ce jeu
+    return {"g": g, "vu": {f"{k}:{c[0]}": vu.get(f"{k}:{c[0]}", j if any(x.startswith(k + ":") for x in vu) else 0) for k in g for c in g[k]}}
+
+SRC = {"cx": (codes, 0), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1620,7 +1639,8 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(13) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(13) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if k != "cx" and (not seuls or k in seuls)])))
+    if not seuls or "cx" in seuls: print(un("cx"))  # après les autres : reprend les codes de Genshin et Star Rail
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")
