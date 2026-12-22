@@ -192,6 +192,22 @@ def generer(d, web):
         P.append(("genshin-impact/livres-aptitude", "Genshin Impact : jours des livres d'aptitude par personnage", f"Quel livre d'aptitude farmer pour chacun des {len(gi['c'])} personnages, et quels jours.", "gi_plan", "Ouvrir le planificateur", gch(0), None))
         if gen: MCP["gi_bk"] = ("genshin-impact/livres-aptitude", ("genshin-impact/talent-books", "Genshin Impact: talent book days for every character", f"Which talent book to farm for all {len(gi['c'])} characters, and on which days.", "Open the planner", gch(1)))
 
+    # ---- Teamfight Tactics : recettes et champions ----
+    tt = d.get("tt") or {}; ten = d.get("tten") or {}
+    if tt.get("c"):
+        net_ = lambda s: re.sub(r"\{\w\w\}", "", re.sub(r"[⟦⟧]", "", s)).replace("\n", " ")
+        def tre(k):
+            T = (ten if k else tt["T"])["i"]; I = tt["i"]
+            return "<table><tr>" + "".join(f"<th>{h}</th>" for h in (("Item", "Recipe", "Effect") if k else ("Objet", "Recette", "Effet"))) + "</tr>" + "".join(f'<tr><td>{e(T[i["id"]][0])}</td><td>{e(" + ".join(T[I[c]["id"]][0] for c in i["c"]))}</td><td>{e(net_(T[i["id"]][2]))}</td></tr>' for i in sorted((i for i in I if i["c"]), key=lambda i: (i["k"] == "e", T[i["id"]][0]))) + "</table>"
+        def tch(k):
+            T = ten if k else tt["T"]
+            return "<table><tr>" + "".join(f"<th>{h}</th>" for h in (("Champion", "Cost", "Traits", "Unlock") if k else ("Champion", "Coût", "Synergies", "Déverrouillage"))) + "</tr>" + "".join(f'<tr><td>{e(T["c"][c["id"]][0])}</td><td>{c["co"]}</td><td>{e(", ".join(T["t"][tt["t"][i]["id"]][0] for i in c["t"]))}</td><td>{e(net_(T["c"][c["id"]][4])) or "-"}</td></tr>' for c in sorted(tt["c"], key=lambda c: (c["co"], T["c"][c["id"]][0]))) + "</table>"
+        s_ = tt["set"]; P.append(("teamfight-tactics/objets", f"TFT set {s_} : toutes les recettes d'objets", f"Les recettes des objets et emblèmes de Teamfight Tactics, set {s_}, patch {tt['pa']}, avec leurs effets chiffrés.", "tt_craft", "Combiner mes composants", tre(0), None))
+        P.append(("teamfight-tactics/champions", f"TFT set {s_} : champions, synergies et déverrouillages", f"Les {len(tt['c'])} champions du set {s_} de TFT avec leur coût, leurs synergies et la condition pour les déverrouiller.", "tt_team", "Créer mon équipe", tch(0), None))
+        if ten:
+            MCP["tt_re"] = ("teamfight-tactics/objets", ("teamfight-tactics/items", f"TFT Set {s_}: every item recipe", f"Item and emblem recipes for Teamfight Tactics Set {s_}, patch {tt['pa']}, with their exact effects.", "Combine my components", tre(1)))
+            MCP["tt_ch"] = ("teamfight-tactics/champions", ("teamfight-tactics/champions-and-traits", f"TFT Set {s_}: champions, traits and unlocks", f"All {len(tt['c'])} TFT Set {s_} champions with their cost, traits and unlock condition.", "Build my team", tch(1)))
+
     # ---- Honkai: Star Rail : codes et matériaux des personnages ----
     sr = d.get("sr") or {}; sen = d.get("sren") or {}
     if sr.get("c"):
@@ -294,7 +310,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"honkai-star-rail": "Données : StarRailRes (AGPL-3.0), hoyo-codes, ennead.cc. Honkai: Star Rail © HoYoverse.", "genshin-impact": "Données : genshin-db (MIT), hoyo-codes, ennead.cc. Genshin Impact © HoYoverse.", "warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"teamfight-tactics": "Données : Riot Games (Data Dragon), MetaTFT. Teamfight Tactics © Riot Games. ESC n’est pas soutenu par Riot Games.", "honkai-star-rail": "Données : StarRailRes (AGPL-3.0), hoyo-codes, ennead.cc. Honkai: Star Rail © HoYoverse.", "genshin-impact": "Données : genshin-db (MIT), hoyo-codes, ennead.cc. Genshin Impact © HoYoverse.", "warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}

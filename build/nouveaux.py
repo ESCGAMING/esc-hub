@@ -852,7 +852,107 @@ def rail():
     json.dump(T["e"], open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     return {"ver": ver, "c": ch, "l": lc, "r": re_, "m": ma, "h": su, "mp": mp, "sb": sb, "pc": [k for k, v in pro.items() if v and k in vus], "pi": [v["icon"][5:-4] for v in F["paths"].values()], "ei": [v["icon"][5:-4] for v in F["elements"].values()], "ec": [v["color"] for v in F["elements"].values()], "T": T["f"], "live": {**(old.get("live") or {}), **lv_}, "nom": {k: v for k, v in nom.items() if k in util}, "base": int(time.time() * 1000)}
 
-SRC = {"sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Teamfight Tactics : set en cours (noms, coûts et images Riot ; valeurs des fichiers du jeu publiées par MetaTFT) ----------------
+TT_I = {"ad": "ad", "ap": "ap", "health": "hp", "armor": "ar", "mr": "mr", "as": "as", "critchance": "cc", "critdmg": "cd", "critdamage": "cd", "manaregen": "ma", "mana": "ma", "damageamp": "am", "omnivamp": "om", "dura": "du", "durability": "du", "coin": "po", "star": "st", "3star": "s3"}
+def tt_txt(s, cv, av, en, et=False):
+    """texte du jeu -> texte simple : ⟦valeur⟧ et {icône} ; et = valeurs par niveau d'étoile"""
+    if not s: return ""
+    def ico(x): return "".join("{" + TT_I[k] + "}" for k in (y.strip().lower().split(".")[-1] for y in (x or "").split(",")) if k in TT_I)
+    def nb(v, f):
+        f = (f or "").lower(); pc = ""
+        if f in ("percent", "p"): v *= 100; pc = "%"
+        elif f in ("percentminusone", "minus1"): v = (v - 1) * 100; pc = "%"
+        elif f == "invertedpercent": v = (1 - v) * 100; pc = "%"
+        t = f"{round(v, 2):g}" if abs(v) < 1e5 else str(round(v)); return (t if en else t.replace(".", ",")), pc
+    def val(L, f):
+        r = [nb(v, f) for v in L]; t = [x[0] for x in r]
+        if len(set(t)) == 1: t = t[:1]
+        return "⟦" + "/".join(t) + (r[0][1] if en or not r[0][1] else " %") + "⟧"
+    def col(K, c):  # une colonne absente garde la valeur de la précédente
+        P_ = [k for k in K if k <= c]; return K[max(P_)] if P_ else K[min(K)]
+    def balise(m):
+        g = lambda n: (re.search(n + r'\s*=\s*"([^"]*)"', m, re.I) or [0, None])[1]
+        if m.startswith("<TFTCurveTable"):
+            K = {a: b for a, b in (cv or {}).get(g("row") or "", [])}
+            if not K: return "\x00"
+            c = g("column")
+            if et and not c: L = [col(K, i) for i in (1, 2, 3)]
+            else:
+                c = int(float(c or 1))
+                if c not in K and col(K, c) == 0 and any(K.values()): return "\x00"  # colonne réellement absente du fichier
+                L = [col(K, c)]
+            return val(L, g("format")) + ico(g("icon"))
+        if m.startswith("<TFTAttribute"):
+            L = (av or {}).get(g("attributeID") or ""); return (val(L[:3], g("format")) + ico(g("icon"))) if L and None not in L[:3] else "\x00"
+        if m.startswith("<img"): return ico(g("id"))
+        return ""
+    out, pile = [], []
+    for t in re.split(r"(<[^<>]*>)", s):
+        if t.startswith("</"): pile and pile.pop()
+        elif t.startswith("<") and t.endswith(">") and len(t) > 2:
+            if not t.endswith("/>") and not t.startswith(("<img", "<br")): pile.append('inactiveStyle="hide"' in t or 'activeStyle="hide"' in t); continue
+            if not any(pile): out.append("\n" if t.startswith("<br") else balise(t))
+        elif not any(pile): out.append(t)
+    x = "".join(out).replace("\r", "").replace("\xa0", " ").replace("\u202f", " "); x = re.sub(r"\{(?!\w\w\})[^{}]*\}", "\x00", x); x = re.sub(r"\(\s*\x00\s*/[^()]*\)|\([^()\n]*: *\x00[^()\n]*\)", "", x)
+    x = "\n".join(l for l in x.split("\n") if not ("\x00" in l and (len(re.sub(r"\{\w+\}|⟦[^⟧]*⟧", "", l)) < 70)))
+    x = re.sub(r"[ \t]+", " ", re.sub(r"\.\s*\x00+(?=\n|$)", ".", x).replace("\x00", "X")); return re.sub(r"\n{3,}", "\n\n", re.sub(r" *\n *", "\n", x)).strip()
+
+def tft():
+    V = js("https://ddragon.leagueoflegends.com/api/versions.json")[0]; R = f"https://ddragon.leagueoflegends.com/cdn/{V}/data/fr_FR/tft-"
+    with ThreadPoolExecutor(4) as ex: ch, it, au, tr = [x["data"] for x in ex.map(lambda k: js(R + k + ".json"), ["champion", "item", "augments", "trait"])]
+    st = max(int(m) for k in tr for m in re.findall(r"(\d{2})(?:_|$)", k)) if tr else 0
+    M = "https://data.metatft.com/lookups/TFTSet%d_latest_%s.json"
+    with ThreadPoolExecutor(2) as ex: F, E = ex.map(lambda l: json.loads(brut(M % (st, l))), ["fr_fr", "en_us"])
+    UF = {u["apiName"]: u for u in F["units"]}; UE = {u["apiName"]: u for u in E["units"]}
+    assert set(ch) <= set(UF) and len(ch) > 55, "champions Riot absents : " + ", ".join(k for k in ch if k not in UF)[:100]
+    assert not [k for k in ch if ch[k]["cost"] != UF[k]["cost"]], "coûts différents de Riot"
+    im = lambda d, k: d[k]["image"]["full"] if k in d else ""
+    TR = [t for t in F["traits"] if t["units"]]; ti = {t["apiName"]: i for i, t in enumerate(TR)}; te = {t["apiName"]: t for t in E["traits"]}; Tf, Te = {}, {}
+    ro = sorted({UF[k]["role"] for k in ch if UF[k].get("role")}); c = []
+    def comp(a, en):
+        cv, av = a.get("curveValues") or a.get("_cv"), a.get("attributeValues"); return [a["name"] or "", tt_txt(a["desc"], cv, av, en, 1), [x for x in (tt_txt(f["desc"], cv, av, en, 1) for f in a.get("footer") or [] if f.get("show")) if "⟦" in x]]
+    def unite(u, en):
+        a = dict(u["ability"]); a["_cv"] = u.get("curveValues"); a.setdefault("curveValues", None)
+        if not a.get("attributeValues"): a["attributeValues"] = u.get("attributeValues")
+        L = (u.get("unlock") or {}).get("conditions") or []; k = "en_description" if en else "description"
+        return [u["name"], *comp(a, en), " / ".join(tt_txt(x.get(k) or x.get("description"), x.get("curveValues"), None, en) for x in L)]
+    for k in ch:
+        u = UF[k]; s = u["stats"]; v = u.get("variantTraitApiNames") or []
+        c.append({"id": k, "co": u["cost"], "p": u.get("poolCount") or 0, "t": [ti[x] for x in u["traitApiNames"] if x in ti], "r": ro.index(u["role"]) if u.get("role") else -1, "s": [s.get("hp"), s.get("damage"), s.get("attackSpeed"), s.get("range"), s.get("armor"), s.get("magicResist"), s.get("initialMana"), s.get("mana")], "lv": (u.get("unlock") or {}).get("levelRequired") or 0, "im": im(ch, k), "ic": ch[k]["image"].get("icon") or ""})
+        Tf[k] = unite(u, 0); Te[k] = unite(UE[k], 1)
+    t, tf, tn = [], {}, {}
+    for x in TR:
+        y = te[x["apiName"]]; ef = [e for e in x["effects"] if e["minUnits"]]
+        t.append({"id": x["apiName"], "u": 1 if x["type"] == "unique" else 0, "e": [[e["minUnits"], e["style"]] for e in ef], "im": im(tr, x["apiName"])})
+        for T, z, en in ((tf, x, 0), (tn, y, 1)):
+            q = z.get("curveValues"); T[x["apiName"]] = [z["name"], tt_txt(z["desc"], q, z.get("attributeValues"), en), [re.sub(r"^\(?⟦?\d+⟧?(?:\{st\})?\)\s*|(?<=\n)\(?\d+\)\s*", "", tt_txt(e.get("desc"), q, None, en)) for e in z["effects"] if e["minUnits"]], tt_txt(z.get("postTierDesc"), q, None, en)]
+    CO = [i for i in F["items"] if "_Component_" in i["apiName"]]; ci = {i["apiName"]: n for n, i in enumerate(CO)}; ie = E["items"]; I, If, Ie = [], {}, {}
+    def cat(i):
+        g = " ".join(i["tags"] or [])
+        return "c" if i["apiName"] in ci else "e" if "_Emblem" in i["icon"] else "r" if "Radiant" in g else "a" if "Artifact" in g else "s" if len(i["composition"]) == 2 else "x" if "Consumable" not in g else ""
+    en_ = {(i["icon"], tuple(i["composition"])): i for i in ie}
+    for i in CO + [i for i in F["items"] if i["apiName"] not in ci]:
+        k = i["apiName"] if i["apiName"] in it else "DA_" + i["icon"][2:]; g = cat(i)
+        if not g or k not in it or k in If: continue
+        j = en_[(i["icon"], tuple(i["composition"]))]; I.append({"id": k, "k": g, "c": sorted(ci[x] for x in i["composition"]) if len(i["composition"]) == 2 else [], "im": im(it, k), "un": 1 if i["unique"] else 0, "t": ti.get((i["associatedTraits"] or [""])[0], -1) if g == "e" else -1})
+        for T, z, en in ((If, i, 0), (Ie, j, 1)): T[k] = [z["name"], tt_txt(z.get("statLine"), z.get("curveValues"), None, en), tt_txt(z["desc"], z.get("curveValues"), z.get("attributeValues"), en)]
+    A, Af, Ae = [], {}, {}; ae = {a["apiName"]: a for a in E["augments"]}
+    for a in F["augments"]:
+        k = a["apiName"]
+        if not a["name"] or not a["desc"] or k not in ae or k in Af: continue
+        A.append({"id": k, "r": ["Silver", "Gold", "Prismatic"].index(a["rarity"]), "w": a["rounds"] or [], "g": a["manual_tags"] or [], "im": im(au, k)})
+        for T, z, en in ((Af, a, 0), (Ae, ae[k], 1)): T[k] = [z["name"], tt_txt(z["desc"], z.get("curveValues"), z.get("attributeValues"), en)]
+    n, nf, ne = [], {}, {}; ee = {a["apiName"]: a for a in E["encounters"]}
+    for x in F["encounters"]:
+        if x["name"] and x["desc"]:
+            n.append(x["apiName"])
+            for T, z, en in ((nf, x, 0), (ne, ee[x["apiName"]], 1)): T[x["apiName"]] = [z["name"], tt_txt(z["desc"], z.get("curveValues"), None, en)]
+    assert len(t) > 25 and len(I) > 90 and len(A) > 200 and sum(1 for i in I if i["k"] == "s") >= 36, f"incomplet {len(t)} {len(I)} {len(A)}"
+    json.dump({"c": Te, "t": tn, "i": Ie, "a": Ae, "n": ne, "r": [E["roles"][x] for x in ro]}, open(os.path.join(C, "jeux_tten.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    pa = re.search(r"rls-(\d+\.\d+)", F["_metadata"].get("release") or "")
+    return {"v": V, "set": st, "nom": {19: "Prismatic Tour"}.get(st, ""), "pa": pa[1] if pa else "", "c": c, "t": t, "i": I, "a": A, "n": n, "T": {"c": Tf, "t": tf, "i": If, "a": Af, "n": nf, "r": [F["roles"][x] for x in ro]}}
+
+SRC = {"tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -862,6 +962,7 @@ def main(force=(), seuls=()):
         o = ancien(k) if k in ("ow", "dl") else {}
         vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
         if (k == "dd" and not os.path.exists(os.path.join(C, "jeux_dden.json"))) or (k == "mh" and not os.path.exists(os.path.join(C, "jeux_mhen.json"))): vieux = True
+        if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
             d = f(); d["at"] = int(time.time() * 1000)
@@ -869,7 +970,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(12) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(13) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")
