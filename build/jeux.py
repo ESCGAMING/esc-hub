@@ -306,7 +306,19 @@ def brawl():
            "tut": g.get("tutorial"), "dis": 1 if g.get("disabled") else 0} for g in gm]
     mp = js(A + "maps")["list"]
     MP = [{"id": m["id"], "n": m["name"], "gm": (m.get("gameMode") or {}).get("name"), "img": m.get("imageUrl")} for m in mp if not m.get("disabled")]
-    return {"brawlers": BR, "modes": GM, "maps": MP}
+    # les brawlers récents n'ont pas encore d'icônes : seule une réponse 404 fait retirer l'image
+    from concurrent.futures import ThreadPoolExecutor
+    import urllib.error
+    PW = [x for b in BR for x in (b.get("sp") or []) + (b.get("ga") or []) if x.get("img")]
+    def absente(x):
+        try: urllib.request.urlopen(urllib.request.Request(x["img"], method="HEAD", headers={"User-Agent": "Mozilla/5.0"}), timeout=12).close()
+        except urllib.error.HTTPError as e: return e.code == 404
+        except Exception: pass
+        return False
+    with ThreadPoolExecutor(10) as ex:
+        for x, a in zip(PW, ex.map(absente, PW)):
+            if a: x["img"] = None
+    return {"brawlers": BR, "modes": GM, "maps": MP, "icv": 1}
 
 
 # ---------------- Call of Duty : MW4 et Warzone (CODMunity) ----------------
@@ -408,8 +420,8 @@ def main(force=False):
     rep = []
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
-        tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo") and os.path.exists(p) else ""  # copie d'avant un changement de format
-        vieux = bool(tx) and ((k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
+        tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo", "bs") and os.path.exists(p) else ""  # copie d'avant un changement de format
+        vieux = bool(tx) and ((k == "bs" and '"icv":1' not in tx) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
         if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:

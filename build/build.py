@@ -156,6 +156,7 @@ except Exception as _x: print("noms anglais :", _x)
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
 _lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
+_cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}
 if _cos:
     _base["fn"] = {k: v for k, v in d["fn"].items() if k != "cos"}
@@ -198,6 +199,7 @@ if WEB:
     open(os.path.join(WEB, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', bl + "<script>" + js + "</script>"))
     for f in os.listdir(os.path.join(B, "web")):
         shutil.copyfile(os.path.join(B, "web", f), os.path.join(WEB, f))
+    json.dump(_cen or {}, open(os.path.join(WEB, "fn_en.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     open(os.path.join(WEB, "robots.txt"), "w").write("User-agent: *\nAllow: /\nSitemap: " + U + "sitemap.xml\n")
     open(os.path.join(WEB, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + U + "</loc><lastmod>" + datetime.date.today().isoformat() + "</lastmod></url>" + "".join(f"<url><loc>{U}{c}/</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>" for c, *_ in PG) + "</urlset>\n")
     print(f"version web : index.html {os.path.getsize(os.path.join(WEB, 'index.html'))//1024} KB, {len(imgs)} objets, {len(os.listdir(os.path.join(WEB, 'media')))} médias")

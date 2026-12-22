@@ -86,6 +86,11 @@ def cosmetics():
                     1 if (it.get("images") or {}).get("smallIcon") else 0, (it.get("series") or {}).get("value") or ""])
     return out
 
+def cos_en():
+    # noms anglais (seulement ceux qui changent), pour la version anglaise du site
+    d = get(API + "/v2/cosmetics/br?language=en")["data"]
+    return {i["id"]: i["name"] for i in d if i.get("name")}
+
 def newest():
     d = get(API + "/v2/cosmetics/new?language=fr")["data"]
     items = (d.get("items") or {}).get("br") or []
@@ -227,7 +232,7 @@ def loot():
 def main():
     res = {"at": int(time.time() * 1000)}
     errs = []
-    for k, f in (("shop", shop), ("news", news), ("map", mapinfo), ("new", newest), ("cos", cosmetics)):
+    for k, f in (("shop", shop), ("news", news), ("map", mapinfo), ("new", newest), ("cos", cosmetics), ("cen", cos_en)):
         try:
             res[k] = f()
             time.sleep(0.3)
@@ -248,9 +253,12 @@ def main():
             old = json.load(open(OUT, encoding="utf-8"))
         except Exception:
             old = {}
-    for k in ("shop", "news", "map", "new", "cos", "chests", "loot"):
+    for k in ("shop", "news", "map", "new", "cos", "cen", "chests", "loot"):
         if k not in res and k in old:
             res[k] = old[k]  # garde l'ancienne copie si une source ne répond pas
+    if res.get("cen") and res.get("cos"):
+        fr = {c[0]: c[1] for c in res["cos"]}
+        res["cen"] = {k: v for k, v in res["cen"].items() if k in fr and fr[k] != v}
     # historique de la boutique (relevé par ESC à chaque mise à jour)
     hist = {}
     if os.path.exists(HIST):
