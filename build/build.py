@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen"):
+for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -154,7 +154,7 @@ try:
 except Exception as _x: print("noms anglais :", _x)
 # Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
-_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen") if d.get(k)}
+_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}
@@ -190,7 +190,7 @@ t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M")
 assert '<script src="data.js"></script>' in t
 if WEB:
     U = "https://escgaming.github.io/esc-hub/"
-    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, Monster Hunter Wilds, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
+    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, Monster Hunter Wilds, Warframe, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
     head = f"""<meta name="description" content="{ds}">
 <link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">

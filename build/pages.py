@@ -177,6 +177,14 @@ def generer(d, web):
         P.append(("dead-by-daylight/vitesse-tueurs", "Dead by Daylight : vitesse et rayon de terreur des tueurs", f"La vitesse de base et le rayon de terreur des {len(KL)} tueurs de Dead by Daylight, version {dd['v']}.", "dd_speed", "Voir les fiches des tueurs", dst("n", ("Tueur", "Vitesse", "Rayon de terreur")), None))
         MCP["dd"] = ("dead-by-daylight/vitesse-tueurs", ("dead-by-daylight/killer-speeds", "Dead by Daylight: killer speeds and terror radius", f"Base movement speed and terror radius of all {len(KL)} Dead by Daylight killers, version {dd['v']}.", "Open killer pages", dst("en", ("Killer", "Speed", "Terror radius"))))
 
+    # ---- Warframe : reliques des Warframes prime ----
+    wa = d.get("wa") or {}
+    if wa.get("f"):
+        PF = sorted((x for x in wa["f"] if x["p"] and any(c[3] and c[3][0] == "r" for c in x["c"])), key=lambda x: x["n"]); PN = {"Blueprint": "Schéma", "Chassis": "Châssis", "Neuroptics": "Neuroptiques", "Systems": "Systèmes", "Harness": "Harnais", "Wings": "Ailes"}
+        wst = lambda k: "".join(f'<h2>{e(x["n"])}{(" (vaulted)" if k else " (au coffre)") if x["v"] else ""}</h2><table>' + "".join(f'<tr><td>{e(c[0] if k else PN.get(c[0], c[0]))}</td><td>{", ".join(r[0] for r in c[3][1])}</td></tr>' for c in x["c"] if c[3] and c[3][0] == "r") + "</table>" for x in PF)
+        P.append(("warframe/reliques-prime", "Warframe : quelle relique pour chaque Warframe prime", f"Les reliques à ouvrir pour chaque pièce des {len(PF)} Warframes prime, et celles qui sont au coffre.", "wa_farm", "Chercher une relique", wst(0), None))
+        MCP["wa"] = ("warframe/reliques-prime", ("warframe/prime-relics", "Warframe: which relics drop every Prime frame", f"Every relic to crack for the parts of all {len(PF)} Prime Warframes, including which ones are vaulted.", "Search a relic", wst(1)))
+
     # ---- Monster Hunter Wilds : faiblesses ----
     mh = d.get("mh") or {}
     if mh.get("m"):
@@ -255,7 +263,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}

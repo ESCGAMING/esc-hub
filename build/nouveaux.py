@@ -560,7 +560,63 @@ def wilds():
     if "-v" in sys.argv: print("sans image", [m["en"] for m in M if not m["i"]], "objets", sum(x[1] < 0 for x in I.values()), "/", len(I), d["t"], d["pi"], "couleurs", sorted({x[2] for x in I.values()}))
     return d
 
-SRC = {"mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Warframe (WFCD : api.warframestat.us, MIT ; état du monde officiel api.warframe.com) ----------------
+def warframe_direct():
+    """état du monde officiel, mis dans la même forme que l'API communautaire (qui a parfois une heure de retard)"""
+    G = "https://raw.githubusercontent.com/WFCD/warframe-worldstate-data/HEAD/data/"
+    with ThreadPoolExecutor(4) as ex: o, N, S, MT, F = ex.map(js, ["https://api.warframe.com/cdn/worldState.php"] + [G + x + ".json" for x in ("solNodes", "sortieData", "missionTypes", "factionsData")])
+    ms = lambda x: int(x["$date"]["$numberLong"]); no = lambda k: (N.get(k) or {}).get("value") or k; ty = lambda k: (MT.get(k) or {}).get("value") or k; fa = lambda k: (F.get(k) or {}).get("value") or k
+    T = ["", "Lith", "Meso", "Neo", "Axi", "Requiem", "Omnia"]; f = []
+    for m in o["ActiveMissions"]:
+        k = int(re.sub(r"\D", "", m["Modifier"]) or 0)
+        if 0 < k < 7: f.append([T[k], no(m["Node"]), ty(m.get("MissionType")) if m.get("MissionType") else (N.get(m["Node"]) or {}).get("type", ""), (N.get(m["Node"]) or {}).get("enemy", ""), ms(m["Activation"]), ms(m["Expiry"]), 1 if m.get("Hard") else 0, 0])
+    for m in o.get("VoidStorms", []):
+        k = int(re.sub(r"\D", "", m["ActiveMissionTier"]) or 0)
+        if 0 < k < 7: f.append([T[k], no(m["Node"]), (N.get(m["Node"]) or {}).get("type", ""), (N.get(m["Node"]) or {}).get("enemy", ""), ms(m["Activation"]), ms(m["Expiry"]), 0, 1])
+    d = {"t": o["Time"] * 1000, "f": f}
+    if o.get("Sorties"): s = o["Sorties"][0]; d["so"] = {"e": ms(s["Expiry"]), "v": [[no(v["node"]), ty(v["missionType"]), S["modifierTypes"].get(v["modifierType"], v["modifierType"])] for v in s["Variants"]]}
+    if o.get("LiteSorties"): s = o["LiteSorties"][0]; d["ar"] = {"e": ms(s["Expiry"]), "b": {"SORTIE_BOSS_AMAR": "Archon Amar", "SORTIE_BOSS_BOREAL": "Archon Boreal", "SORTIE_BOSS_NIRA": "Archon Nira"}.get(s["Boss"], ""), "v": [[no(v["node"]), ty(v["missionType"]), ""] for v in s["Missions"]]}
+    if o.get("VoidTraders"): s = o["VoidTraders"][0]; d["ba"] = {"a": ms(s["Activation"]), "e": ms(s["Expiry"]), "n": no(s["Node"])}
+    c = next((x for x in o["SyndicateMissions"] if x["Tag"] == "CetusSyndicate"), None)
+    if c: d["ce"] = ms(c["Expiry"])
+    return d
+
+def warframe():
+    A = "https://api.warframestat.us/"; old = ancien("wa"); p = os.path.join(C, "jeux_wa.json"); frais = old.get("f") and time.time() * 1000 - (old.get("base") or 0) < 24 * 36e5 and os.path.exists(os.path.join(C, "jeux_waen.json"))
+    try: live = warframe_direct()
+    except Exception as x:
+        live = old.get("live") or {}
+        if "-v" in sys.argv: print("état officiel :", repr(x)[:150])
+    if frais: old["live"] = live; old.pop("at", None); return old
+    with ThreadPoolExecutor(3) as ex: ff, fe, wf_, we, mf, me, wo = ex.map(lambda u: js(A + u), ["warframes?language=fr", "warframes", "weapons?language=fr", "weapons", "mods?language=fr", "mods", "pc"])
+    net = lambda s: re.sub(r"\s+", " ", re.sub(r"\|[A-Za-z_%0-9]+\|", "X", re.sub(r"<[^>]*>", "", (s or "").replace("\\n", " ")))).strip(); ix = lambda L: {x["uniqueName"]: x for x in L}
+    fe, we, me = ix(fe), ix(we), ix(me); R = {}
+    def drops(L):
+        o = {}
+        for d in L or []:
+            m = re.match(r"(\w+ \w+) Relic", d["location"])
+            if m and "undefined" not in m[1] and "(" not in d["location"]: o[m[1]] = 1 if d["chance"] > 20 else 2 if d["chance"] > 5 else 3  # le champ « rarity » de la source est faux : chances d'une relique intacte 25,33 / 11 / 2 %
+        if o: return ["r", [[k, v] for k, v in sorted(o.items())]]
+        return ["m", [[d["location"], round(d["chance"] or 0, 2)] for d in sorted(L or [], key=lambda d: -(d["chance"] or 0))[:4]]] if L else 0
+    comp = lambda x: [[c["name"], c.get("itemCount") or 1, c.get("imageName") or "", 0 if "/Types/Items/" in c["uniqueName"] else drops(c.get("drops"))] for c in x.get("components") or [] if c.get("name")]
+    num = lambda v, n=2: round(v, n) if isinstance(v, (int, float)) else 0
+    ID = lambda x: x["uniqueName"].replace("/Lotus/", "")
+    FR = [{"id": ID(x), "n": net(x["name"]), "i": x.get("imageName") or "", "ty": x["type"], "s": [x.get("health") or 0, x.get("shield") or 0, x.get("armor") or 0, x.get("power") or 0, num(x.get("sprintSpeed"))], "mr": x.get("masteryReq") or 0, "p": 1 if x.get("isPrime") else 0, "v": 1 if x.get("vaulted") else 0, "ab": [[net(a["name"]), a.get("imageName") or ""] for a in x["abilities"]], "c": comp(x), "y": (x.get("releaseDate") or "")[:4]} for x in ff if x.get("name") and x["type"] in ("Warframe", "Archwing", "Necramech")]
+    WE = [{"id": ID(x), "n": net(x["name"]), "en": net((we.get(x["uniqueName"]) or x)["name"]), "i": x.get("imageName") or "", "ty": x.get("type") or "", "k": x.get("productCategory") or "", "mr": x.get("masteryReq") or 0, "d": num(x.get("totalDamage"), 1), "s": [num((x.get("criticalChance") or 0) * 100, 1), num(x.get("criticalMultiplier"), 1), num((x.get("procChance") or 0) * 100, 1), num(x.get("fireRate")), x.get("magazineSize") or 0, num(x.get("reloadTime")), x.get("disposition") or 0], "p": 1 if x.get("isPrime") else 0, "v": 1 if x.get("vaulted") else 0, "c": comp(x)} for x in wf_ if x.get("name") and x.get("masterable") and x.get("type") != "Zaw Component"]
+    MO, vu = [], set()
+    # un même mod existe en version débutant et complète : on garde la complète
+    for x in sorted(mf, key=lambda x: -(x.get("fusionLimit") or 0)):
+        n = net(x.get("name")); e = me.get(x["uniqueName"]) or x; cle = (net(e.get("name")), x.get("type"), x.get("compatName"))
+        if not n or cle in vu or re.search("/(Beginner|Intermediate)/", x["uniqueName"]) or not x.get("levelStats") or re.search("Riven|Focus|Transmutation|Tektolyst|Posture", x.get("type") or ""): continue
+        vu.add(cle); MO.append({"id": ID(x), "n": n, "en": net(e.get("name")), "i": x.get("imageName") or "", "ty": (x.get("type") or "").replace(" Mod", ""), "k": x.get("compatName") or "", "po": x.get("polarity") or "", "ra": x.get("rarity") or "", "l": [x.get("baseDrain") or 0, x.get("fusionLimit") or 0], "st": [net(s) for s in x["levelStats"][-1].get("stats", [])], "dr": (drops(x.get("drops")) or [0, 0])[1]})
+    assert len(FR) > 100 and len(WE) > 450 and len(MO) > 900, f"données incomplètes {len(FR)} {len(WE)} {len(MO)}"
+    T = lambda L: {ID(x): [net(x.get("description")), net(x.get("passiveDescription"))] + [net(a.get("description")) for a in x.get("abilities") or []] for x in L if x.get("name")}
+    json.dump({"f": T(fe.values()), "w": {ID(x): net(x.get("description")) for x in we.values()}}, open(os.path.join(C, "jeux_waen.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    iso = lambda s: int(__import__("datetime").datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1000)
+    return {"f": FR, "w": WE, "m": MO, "T": {"f": T(ff), "w": {ID(x): net(x.get("description")) for x in wf_ if x.get("name")}}, "live": live, "base": int(time.time() * 1000),
+        "cy": {"va": [iso(wo["vallisCycle"]["expiry"]), 1 if wo["vallisCycle"]["isWarm"] else 0], "za": [iso(wo["zarimanCycle"]["expiry"]), 1 if wo["zarimanCycle"]["state"] == "corpus" else 0], "du": [iso(wo["duviriCycle"]["expiry"]), wo["duviriCycle"]["state"]], "ce": [iso(wo["cetusCycle"]["expiry"]), 1 if wo["cetusCycle"]["isDay"] else 0], "ea": [iso(wo["earthCycle"]["expiry"]), 1 if wo["earthCycle"]["isDay"] else 0]}}
+
+SRC = {"wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -577,7 +633,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(9) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(10) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")
