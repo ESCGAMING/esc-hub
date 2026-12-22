@@ -263,11 +263,17 @@ MF = "https://metaforge.app/api/arc-raiders/"
 def arc():
     I, p = [], 1
     while True:
-        r = js(f"{MF}items?limit=100&page={p}")
+        r = js(f"{MF}items?limit=100&page={p}&includeComponents=true")
         for x in r["data"]:
             if x["item_type"] in ("Cosmetic", "Outfits", "Cosmetics") or x.get("cosmetic"): continue
             st = {k: v for k, v in (x.get("stat_block") or {}).items() if v not in (0, None, "", "0")}
-            I.append({"id": x["id"], "n": x["name"], "d": x.get("description") or "", "t": x.get("item_type") or "", "r": x.get("rarity") or "", "v": x.get("value") or 0, "img": x.get("icon"), "w": x.get("workbench"), "la": x.get("loot_area"), "st": st})
+            I.append({"id": x["id"], "n": x["name"], "d": x.get("description") or "", "t": x.get("item_type") or "", "r": x.get("rarity") or "", "v": x.get("value") or 0, "img": x.get("icon"), "w": x.get("workbench"), "la": x.get("loot_area"), "st": st}); y = I[-1]; rel = x.get("relationships") or {}
+            R = [z for z in rel.get("recipes") or [] if z.get("ingredients")]
+            if R: y["rc"] = [R[0].get("outputQuantity") or 1, R[0].get("station") or "", [[g["item"]["id"], g["quantity"]] for g in R[0]["ingredients"] if g.get("item")]]
+            z = [[g["item"]["id"], g["quantity"]] for g in rel.get("recycling") or [] if g.get("item")] or [[g["component"]["id"], g["quantity"]] for g in x.get("recycle_components") or [] if g.get("component")]
+            if z: y["ry"] = z
+            z = [g["mod"]["id"] for g in x.get("mods") or [] if g.get("mod")]
+            if z: y["mo"] = z
         if not r["pagination"]["hasNextPage"]: break
         p += 1; time.sleep(3.3)  # 20 requêtes par minute au plus
     time.sleep(3.3); Q = []; p = 1
@@ -278,7 +284,7 @@ def arc():
             Q.append({"id": x["id"], "n": x["name"], "o": [o if isinstance(o, str) else o.get("text", "") for o in x.get("objectives") or []], "t": x.get("trader_name") or "", "img": x.get("image"), "need": it(x.get("required_items")), "rew": it(x.get("rewards")), "pre": [y.get("name") or y.get("id") if isinstance(y, dict) else y for y in ((x.get("manifest") or {}).get("prerequisites") or [])], "y": (x.get("position") or {}).get("y") or 0})
         if not r["pagination"]["hasNextPage"]: break
         p += 1; time.sleep(3.3)
-    time.sleep(3.3); A = [{"n": x["name"], "d": x.get("description") or "", "img": x.get("image") or x.get("icon")} for x in js(MF + "arcs?limit=100")["data"]]
+    time.sleep(3.3); A = [{"n": x["name"], "d": x.get("description") or "", "img": x.get("image") or x.get("icon"), "lo": [g["item_id"] for g in x.get("loot") or []]} for x in js(MF + "arcs?limit=100&includeLoot=true")["data"]]
     time.sleep(3.3); T = {k: [[x["id"], x["trader_price"]] for x in v] for k, v in js(MF + "traders")["data"].items() if isinstance(v, list)}
     if len(I) < 200: raise ValueError("objets ARC Raiders illisibles")
     return {"items": I, "quests": Q, "arcs": A, "trade": T}
@@ -1006,6 +1012,7 @@ def main(force=(), seuls=()):
         vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
         if (k == "dd" and not os.path.exists(os.path.join(C, "jeux_dden.json"))) or (k == "mh" and not os.path.exists(os.path.join(C, "jeux_mhen.json"))): vieux = True
         if k == "rb" and "ev" not in ancien("rb"): vieux = True
+        if k == "ar" and not any("rc" in i for i in ancien("ar").get("items") or []): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
