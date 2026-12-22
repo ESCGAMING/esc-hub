@@ -1597,6 +1597,67 @@ def palworld():
     W("pwen", T["en"]); W("pwo", {"i": it, "b": bu, "t": te, "m": mis, "x": ex, "ic": {k: v for k, v in ico.items() if v}, "T": O["fr"]}); W("pwoen", O["en"])
     return {"sha": sha, "p": pals, "u": uniq, "k": sk, "a": pa, "m": M, "e": {k: v["color"] for k, v in EL.items()}, "mi": mi, "T": T["fr"]}
 
+# ---------------- Rust (rust-items-json, MIT ; données et icônes © Facepunch) ----------------
+def rust():
+    import collections
+    old = ancien("ru"); R = "bobosneefdev/rust-items-json"
+    sha = js(f"https://api.github.com/repos/{R}/commits?per_page=1")[0]["sha"]
+    if sha == old.get("sha") and os.path.exists(os.path.join(C, "jeux_rul.json")): return old
+    L = lambda n: js(f"https://raw.githubusercontent.com/{R}/{sha}/data/{n}.json")
+    q = lambda v: int(v) if v == int(v) else round(v, 3)
+    li = lambda a: [[x["item"], q(x["amount"])] for x in a or []]
+    I = [i for i in L("items") if i.get("name")]; vis = {i["shortname"] for i in I if not i.get("hidden")}; P = L("item-properties"); it = []; de = {}
+    for i in I:
+        if i.get("hidden"): continue
+        c = i.get("crafting") or {}; ok = c.get("craftable") and c.get("ingredients")
+        it.append([i["shortname"], i["name"].strip(), i["category"], i.get("stackable") or 1, i.get("rarity") or "", [c.get("amount") or 1, q(c.get("time") or 0), c.get("workbench") or 0, li(c["ingredients"])] if ok else 0, (c.get("researchScrap") or 0) if c.get("researchable") else 0, li(i.get("recycle")), 1 if c.get("defaultBlueprint") else 0])
+        if i.get("description"): de[i["shortname"]] = i["description"].strip()
+    nom = {i["shortname"]: i["name"].strip() for i in I}
+    # raid : explosifs dont les dégâts sont instantanés (le feu n'est pas compté par la source)
+    EX = ["explosive.timed", "ammo.rocket.basic", "ammo.rocket.hv", "explosive.satchel", "ammo.rifle.explosive", "grenade.beancan", "grenade.f1", "ammo.grenadelauncher.he"]; ra = []
+    for x in L("raid"):
+        e = x.get("explosives") or {}; n = x.get("item") or (x.get("prefab") or "").split("/")[-1][:-7]
+        if x.get("item") and x["item"] not in vis: continue
+        v = [[e[k]["hard"], e[k].get("soft") or e[k]["hard"]] if k in e else 0 for k in EX]
+        if any(v): ra.append([n, x.get("grade") or "", q(x["health"]), v, 1 if x.get("item") else 0])
+    A = L("combat")["attacks"]; we = {}
+    for a in A.values():
+        w = a.get("weapon"); d = a.get("damage") or {}
+        if a.get("kind") != "projectile" or w not in vis or not sum(d.values()): continue
+        we.setdefault(w, {"r": q(a.get("repeatDelay") or 0), "l": q(a.get("reloadTime") or 0), "m": a.get("magazine") or 0, "f": 1 if a.get("fractionalReload") else 0, "a": []})["a"].append([a["item"], {k: q(v) for k, v in d.items()}])
+    me = [[a["item"], {k: q(v) for k, v in a["damage"].items()}, q(a.get("repeatDelay") or 0)] for a in A.values() if a.get("kind") == "melee" and a["item"] in vis and sum((a.get("damage") or {}).values())]
+    ar = [[k, [z for z in v["wearable"].get("areas") or []], {a: q(b) for a, b in ((v["wearable"].get("protection") or {}).get("amounts") or {}).items() if a in ("bullet", "slash", "blunt", "stab", "bite", "arrow", "explosion", "radiation", "cold", "coldExposure", "heat") and b}] for k, v in P.items() if k in vis and v.get("wearable") and ((v["wearable"].get("protection") or {}).get("amounts"))]
+    co = {k: [[e["type"], q(e["amount"])] for e in v["consumable"].get("effects") or [] if e.get("amount")] for k, v in P.items() if k in vis and v.get("consumable")}
+    # animaux et minerais
+    W = L("world")["entities"]; an = []
+    for f, n in (("bear", "Bear"), ("polarbear", "Polar Bear"), ("wolf2", "Wolf"), ("boar", "Boar"), ("stag", "Stag"), ("chicken", "Chicken"), ("crocodile", "Crocodile"), ("tiger", "Tiger"), ("panther", "Panther"), ("simpleshark", "Shark"), ("stone-ore", "Stone Ore"), ("metal-ore", "Metal Ore"), ("sulfur-ore", "Sulfur Ore")):
+        x = next((v for k, v in W.items() if k.endswith("/" + f + ".prefab") and (v.get("harvest") or v.get("corpse"))), None)
+        if x: an.append([n, x["type"], q(x.get("health") or 0), [[i["item"], q(i["amount"]), next((q(b["amount"]) for b in h.get("finishBonus") or [] if b["item"] == i["item"]), 0)] for h in x.get("harvest") or [] for i in h["items"]], max([sum((a.get("damage") or {}).values()) for a in x.get("attacks") or []] or [0])])
+    # monuments : une fiche par nom, la variante la plus fournie
+    M = {}
+    for f, m in L("monuments")["monuments"].items():
+        n = m["name"].strip(); n = "Radtown (safe zone)" if n == "Radtown" and m.get("safeZone") else n.title() if n.islower() or n == "Jungle ruin" else n
+        if m["type"] in ("cave", "lake", "mountain", "canyon", "oasis") or n.startswith("monument_") or n.startswith("prevent_") or "Tunnel Link" in n: continue
+        cr = collections.Counter(); pnj = 0
+        for g in m["spawns"]:
+            for c in g["candidates"]:
+                b = (c.get("prefab") or "").split("/")[-1][:-7]; k = (g.get("populationLimit") or 0) * (c.get("chance") or 0)
+                if re.match(r"(crate_|loot_barrel|oil_barrel|vehicle_parts|foodbox|minecart|codelocked|tech_parts)", b): cr["loot_barrel_1" if b == "loot_barrel_2" else b] += k
+                elif "scientist" in b: pnj += k
+                elif b.startswith("keycard_"): cr[b.split("_")[1] + "card"] += k
+        fc = collections.Counter(x["class"] for x in m["facilities"]); o = [n, 1 if m.get("safeZone") else 0, {k: round(v, 1) for k, v in cr.items() if v >= .05}, round(pnj), dict(fc), sorted({c["code"] for c in m["cameras"] if c.get("code")}), sorted({p["accessLevel"] for p in m["puzzles"] if p["class"] == "CardReader" and p.get("accessLevel")}), max([r.get("tier") or 0 for r in m["radiation"]] or [0]) if m["radiation"] else -1]
+        if (o[2] or o[4] or o[5] or o[3]) and (n not in M or sum(o[2].values()) + len(o[5]) > sum(M[n][2].values()) + len(M[n][5])): M[n] = o
+    ve = [[v["name"], [[o["sell"], o["amount"], o["currency"], o["price"]] for o in v["orders"] if o.get("price") and not o.get("randomPrice")]] for v in L("vending") if "Primitive" not in v["name"] and not v["name"].startswith("Hapis")]
+    meta = L("meta"); lo = L("loot")["containers"]; pr = L("loot-probabilities")["containers"]; T = {}
+    CT = ["crate_basic", "crate_normal_2", "crate_normal", "crate_elite", "crate_tools", "crate_normal_2_food", "crate_normal_2_medical", "crate_mine", "crate_shore", "crate_basic_jungle", "crate_cannons", "crate_underwater_basic", "crate_underwater_advanced", "vehicle_parts", "foodbox", "minecart", "loot_barrel_1", "oil_barrel", "trash-pile-1", "roadsign1", "food_cache_001", "crate_ammunition", "crate_fuel", "crate_medical", "tech_parts_1", "tech_parts_2", "supply_drop", "codelockedhackablecrate", "heli_crate", "bradley_crate"]
+    for c in CT:
+        k = next((k for k in pr if k.endswith("/" + c + ".prefab")), None)
+        if k: T[c] = [lo[k].get("scrap") or 0, sorted([[x["item"], round(x["chance"], 5), round(x["expectedAmount"], 3), x["min"], x["max"]] for x in pr[k] if x["item"] in nom], key=lambda x: -x[1])]
+    te = [[t["name"], t["workbench"], [[n["id"], n["inputs"], n.get("item") or "", n.get("scrap") or 0] for n in t["nodes"]]] for t in L("techtree") if t.get("vanilla")]
+    if len(it) < 800 or len(ra) < 200 or len(T) < 25 or len(we) < 25 or len(M) < 20: raise ValueError(f"données Rust incomplètes {len(it)} {len(ra)} {len(T)} {len(we)} {len(M)}")
+    json.dump({"c": T, "t": te, "d": de}, open(os.path.join(C, "jeux_rul.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    return {"sha": sha, "b": meta["build"], "up": meta["updated"][:10], "i": it, "h": {k: nom[k] for k in {x[0] for t in T.values() for x in t[1]} | {n[2] for t in te for n in t[2]} | {o[z] for v in ve for o in v[1] for z in (0, 2)} if k in nom and k not in vis}, "ex": EX, "ra": ra, "we": we, "me": me, "ar": ar, "co": co, "an": an, "mo": list(M.values()), "ve": ve, "rc": [[r["type"], r["efficiency"], r["seconds"]] for r in L("recyclers")]}
+
 # ---------------- codes gratuits de tous les jeux (hoyo-codes.seria.moe, api.ennead.cc) ----------------
 def codes():
     old = ancien("cx"); vu = old.get("vu") or {}; g = {}; j = int(time.time() // 86400)
@@ -1616,7 +1677,7 @@ def codes():
     # jour où le site a vu chaque code pour la première fois ; 0 = déjà là au premier relevé de ce jeu
     return {"g": g, "vu": {f"{k}:{c[0]}": vu.get(f"{k}:{c[0]}", j if any(x.startswith(k + ":") for x in vu) else 0) for k in g for c in g[k]}}
 
-SRC = {"cx": (codes, 0), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+SRC = {"cx": (codes, 0), "ru": (rust, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1631,6 +1692,7 @@ def main(force=(), seuls=()):
         if k == "pe" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("peen", "pet", "peten", "pem", "pemen")): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k == "pw" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("pwen", "pwo", "pwoen")): vieux = True
+        if k == "ru" and not os.path.exists(os.path.join(C, "jeux_rul.json")): vieux = True
         if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
