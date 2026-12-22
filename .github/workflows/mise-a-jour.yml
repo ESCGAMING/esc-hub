@@ -54,6 +54,10 @@ jobs:
         working-directory: build
         run: python jeux.py || echo "::warning::certains jeux non récupérés, anciennes copies gardées"
 
+      - name: GTA 6, Roblox, ARC Raiders, Overwatch, Deadlock
+        working-directory: build
+        run: python nouveaux.py || echo "::warning::nouveaux jeux non récupérés, anciennes copies gardées"
+
       - name: Construire le site
         working-directory: build
         run: python build.py --web ../_site

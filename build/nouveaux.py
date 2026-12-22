@@ -1,0 +1,340 @@
+# Récupère les données de GTA 6, Roblox, ARC Raiders, Overwatch et Deadlock pour le site ESC (cache/jeux_<jeu>.json).
+# Sources :
+#   GTA 6       : gta.fandom.com (wiki de fans, textes sous licence CC BY-SA)
+#   Roblox      : classements publics de roblox.com
+#   ARC Raiders : metaforge.app/arc-raiders (API publique, lien vers metaforge.app obligatoire)
+#   Overwatch   : overfast-api.tekrop.fr (données du site officiel de Blizzard)
+#   Deadlock    : deadlock-api.com (statistiques de la communauté)
+import html, json, os, re, sys, time, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+B = os.path.dirname(os.path.abspath(__file__))
+# IPv4 d'abord : quand l'IPv6 de la box ne répond pas, Python attendait 60 s à chaque requête
+import socket
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda *a, **k: sorted(_gai(*a, **k), key=lambda x: x[0] != socket.AF_INET)
+C = os.path.join(B, "cache")
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+def js(url, essais=3):
+    for i in range(essais):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"}), timeout=40) as r:
+                return json.load(r)
+        except Exception:
+            if i == essais - 1:
+                raise
+            time.sleep(3 + 5 * i)
+
+def ancien(k):
+    try:
+        return json.load(open(os.path.join(C, f"jeux_{k}.json"), encoding="utf-8"))
+    except Exception:
+        return {}
+
+# ---------------- GTA 6 ----------------
+def wiki(**p):
+    p.update(format="json", formatversion=2)
+    return js("https://gta.fandom.com/api.php?" + urllib.parse.urlencode(p))
+
+def w_cat(c):
+    o, p = [], dict(action="query", list="categorymembers", cmtitle="Category:" + c, cmlimit=500, cmtype="page")
+    while True:
+        r = wiki(**p); o += [x["title"] for x in r["query"]["categorymembers"] if x["ns"] == 0]
+        if "continue" not in r:
+            return o
+        p.update(r["continue"])
+
+def w_text(T):
+    o = {}
+    for i in range(0, len(T), 50):
+        p = dict(action="query", titles="|".join(T[i:i+50]), prop="revisions", rvprop="content", rvslots="main", redirects=1)
+        while True:  # le wiki coupe les réponses trop longues
+            j = wiki(**p); time.sleep(0.2)
+            for q in j["query"]["pages"]:
+                if "revisions" in q:
+                    o[q["title"]] = q["revisions"][0]["slots"]["main"]["content"]
+            if "continue" not in j:
+                break
+            p.update(j["continue"])
+    return o
+
+def w_clean(x):
+    x = re.sub(r"<!--.*?-->|<ref[^>/]*/>|<ref.*?</ref>|<!--.*", "", x or "", flags=re.S)
+    x = re.sub(r"\{\{(?:VI|VI\}\}|Grand Theft Auto VI)\}\}", "GTA VI", x)
+    x = re.sub(r"\[\[(?:File|Image):[^\]]*\]\]", "", x)
+    x = re.sub(r"\[\[:?(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", x)
+    for _ in range(4):
+        x = re.sub(r"\{\{[Ss]mall\|([^{}]*)\}\}", r"\1", x)
+        x = re.sub(r"\{\{(?:Country|WP)\|([^{}|]*)[^{}]*\}\}", r"\1", x)
+        x = re.sub(r"\{\{[^{}]*\}\}", "", x)
+    x = re.sub(r"<[^>]+>|'{2,}", "", x)
+    return html.unescape(re.sub(r"\s+", " ", x)).strip(" *,;")
+
+OLD = re.compile(r"\bGTA ?(?:V\b(?!I)|Online|IV|III|2|1|Vice|San|Adv|Lib|Chin)|EFLC|TLAD|TBOGT|\bHD Universe|3D Universe|\{\{(?:V|O|VO|IV|EFLC|CW|SA|VC|III)\}\}")
+def w_box(t):
+    """champs de la fiche ; une valeur propre à un ancien GTA est écartée"""
+    m = re.search(r"\{\{/?Infobox(?:[ _]|\s*\||\s*\}\})", t, re.I)
+    if not m:
+        return None
+    d, i = 0, m.start()
+    while i < len(t):
+        if t[i:i+2] == "{{": d += 1; i += 2
+        elif t[i:i+2] == "}}":
+            d -= 1; i += 2
+            if d == 0: break
+        else: i += 1
+    b, R, depth, cur = t[m.start()+2:i-2], [], 0, ""
+    for ch in re.split(r"(\{\{|\}\}|\[\[|\]\]|\|)", b):
+        if ch in ("{{", "[["): depth += 1
+        elif ch in ("}}", "]]"): depth -= 1
+        if ch == "|" and depth == 0: R.append(cur); cur = ""
+        else: cur += ch
+    R.append(cur); F = {}
+    for r in R[1:]:
+        if "=" in r:
+            k, v = r.split("=", 1); F[k.strip().lower()] = v.strip()
+    return F
+
+def w_vi(F, k, seul):
+    v = re.sub(r"<!--.*?-->|<ref[^>/]*/>|<ref.*?</ref>", "", F.get(k) or "", flags=re.S)
+    out = []
+    for s in re.split(r"<br\s*/?>|\n\*?|(?<=\}\})(?=\[\[)", v):
+        if not s.strip(): continue
+        vi = re.search(r"GTA ?VI|\{\{VI\}\}", s)
+        if OLD.search(s) and not vi: continue
+        c = re.sub(r"\(?\s*GTA ?VI\s*\)?|\(\s*\)", "", w_clean(s)).strip(" ,;")
+        if c and c not in out and not re.search(r"[{}|\[\]]", c): out.append(c)
+    return ", ".join(out)[:90]
+
+def w_img(F):
+    n = 1
+    lab = {k: v for k, v in F.items() if k.startswith("image_label")}
+    for k, v in lab.items():
+        if re.sub(r"\W", "", v).upper() in ("VI", "GTAVI"):
+            s = k.replace("image_label", "")
+            for a in ("front_image", "image"):
+                if F.get(a + s): return F[a + s]
+    seul = not re.search(r"\b(?:V|O|IV|EFLC|SA|VC|III|CW|LCS|VCS)\s*=", F.get("games") or "")
+    if seul or any("GTAVI" in (F.get(a) or "").replace(" ", "") for a in ("front_image", "image")):
+        return F.get("front_image") or F.get("image") or ""
+    return ""
+
+def gta():
+    cats = {"cars": "Vehicles in GTA VI", "guns": "Weapons in GTA VI", "chars": "Characters in GTA VI", "anim": "Animals in GTA VI"}
+    REG = {"Vice City": "Locations in GTA VI in Vice City", "Vice Beach": "Locations in GTA VI in Vice Beach", "Vice-Dale County": "Locations in GTA VI in Vice-Dale County", "Kelly County": "Locations in GTA VI in Kelly County",
+           "Leonard County": "Locations in GTA VI in Leonard County", "Mariana County": "Locations in GTA VI in Mariana County", "Ambrosia County": "Locations in GTA VI in Ambrosia County", "Leonida": "Locations in GTA VI in Leonida"}
+    L = {k: w_cat(c) for k, c in cats.items()}
+    L["places"], reg = [], {}
+    for r, c in REG.items():
+        for t in w_cat(c):
+            if t not in reg: reg[t] = r; L["places"].append(t)
+    T = w_text(list(dict.fromkeys(sum(L.values(), []))) + ["Missions in Grand Theft Auto VI"])
+    sub = [t + "/infobox" for t, x in T.items() if re.search(r"\{\{/infobox", x, re.I)]
+    SB = w_text(sub) if sub else {}  # quelques personnages ont leur fiche sur une sous-page
+    miss = T.pop("Missions in Grand Theft Auto VI", "")
+    out, files = {}, {}
+    KEEP = {"cars": ("type", "manufacturer", "make_year", "body_style", "capacity"), "guns": ("type", "manufacturer", "caliber", "firemode", "capacity"), "chars": ("occupation", "affiliations", "home", "voice"),
+            "anim": ("type", "species", "locations"), "places": ("type", "location")}
+    for k, ks in KEEP.items():
+        o = []; vus = set()
+        for t in L[k]:
+            x = T.get(t)
+            if not x or re.match(r"(Unnamed|List of|Animals in|Vehicles in|Weapons in|Characters in)", t): continue
+            F = w_box(x)
+            if F is None: continue
+            if t + "/infobox" in SB: F = {**(w_box(SB[t + "/infobox"]) or {}), **{a: b for a, b in F.items() if b}}
+            if not re.search(r"[A-Za-z]", F.get("name") or "") or "PAGENAME" in F["name"] or "{{{" in F["name"]: F["name"] = ""
+            n = w_clean(F.get("name") or "") or re.sub(r" \((?:GTA VI|HD Universe|Grand Theft Auto VI)\)", "", t)
+            n = re.sub(r" \((?:GTA VI|HD Universe|Grand Theft Auto VI)\)", "", n)
+            if n.lower() in vus: continue
+            vus.add(n.lower())
+            e = {"n": n, "u": t.replace(" ", "_")}
+            for f in ks:
+                v = w_vi(F, f, True)
+                if v: e[f[:4]] = v
+            im = re.sub(r"^(File|Image):", "", re.split(r"\n|<|\|", re.sub(r"<!--.*?-->|<gallery[^>]*>", "", w_img(F), flags=re.S).strip().strip("[]"))[0].strip()).replace("_", " ").strip()
+            if re.search(r"\.(png|jpe?g|webp|gif)$", im, re.I): files.setdefault(im[0].upper() + im[1:], []).append(e)
+            if k == "cars" and not re.search(r"\b(?:V|O|IV|SA|VC|III)\s*=", F.get("games") or ""): e["new"] = 1
+            if k == "places": e["reg"] = reg[t]
+            o.append(e)
+        out[k] = sorted(o, key=lambda e: re.sub(r"\W", "", e["n"]).lower())
+    N = list(files)
+    for i in range(0, len(N), 50):
+        q = wiki(action="query", titles="|".join("File:" + f for f in N[i:i+50]), prop="imageinfo", iiprop="url", iiurlwidth=420)["query"]
+        back = {y["to"]: y["from"] for y in q.get("normalized", [])}
+        for p in q["pages"]:
+            ii = (p.get("imageinfo") or [{}])[0]; f = p["title"][5:]
+            for e in files.get(f) or files.get(back.get(p["title"], "")[5:], []):
+                if ii.get("thumburl") or ii.get("url"): e["img"] = ii.get("thumburl") or ii["url"]
+        time.sleep(0.3)
+    M, ch = [], None
+    for ln in re.split(r"\n(?=={2,}|\|-)", miss):
+        h = re.match(r"(={2,})\s*(.*?)\s*=+", ln)
+        if h: ch = w_clean(h[2]); continue
+        ti = re.search(r"'''(.*?)'''\s*\n?(?:'''(.*?)''')?", ln, re.S)
+        if ch and ti and ln.startswith("|-"):
+            n = w_clean(ti[1] + " " + (ti[2] or "")); de = w_clean(ln.split("\n|")[-1])
+            if n: M.append({"n": n, "c": ch, "d": de, "u": (re.search(r"\[\[([^|\]]+)", ti[1]) or [0, n])[1].replace(" ", "_")})
+    if len(out["cars"]) < 100 or len(M) < 30: raise ValueError(f"wiki GTA illisible ({len(out['cars'])} véhicules, {len(M)} missions)")
+    out["miss"] = M
+    # noms à remettre propres
+    for e in out["chars"]:
+        if e["u"] == "Lucia_Caminos": e["n"] = "Lucia Caminos"
+    out["anim"] = [e for e in out["anim"] if e.get("type")]  # le reste : des animaux uniques, liés à l'histoire
+    for e in out["places"]:
+        if "vicebeaches" in e["n"] or e["n"] == "PortViceCity": e["n"] = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", re.sub(r"[ _]*\(.*", "", e["u"]).replace("_", " "))
+    return out
+
+# ---------------- Roblox ----------------
+def roblox():
+    A = "https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=esc&sortId="
+    S = {"top": "top-playing-now", "tend": "top-trending", "new": "up-and-coming", "potes": "fun-with-friends", "fid": "top-revisited", "arg": "top-earning"}
+    J, L = {}, {}
+    for k, s in S.items():
+        try: G = js(A + s)["games"]
+        except Exception as e: print("roblox", s, e); continue
+        L[k] = [g["universeId"] for g in G]
+        for g in G:
+            J[g["universeId"]] = {"id": g["universeId"], "p": g["rootPlaceId"], "n": re.sub(r"\s+", " ", g["name"]).strip(), "j": g["playerCount"], "g": g.get("genreL1") or "", "up": g["totalUpVotes"], "dn": g["totalDownVotes"], "age": g.get("minimumAge") or 0}
+    if "top" not in L: raise ValueError("classement Roblox vide")
+    I = list(J)
+    for i in range(0, len(I), 50):
+        ids = ",".join(map(str, I[i:i+50]))
+        for d in js("https://games.roblox.com/v1/games?universeIds=" + ids)["data"]:
+            J[d["id"]].update(v=d["visits"], mx=d["maxPlayers"], f=d["favoritedCount"], cr=(d.get("creator") or {}).get("name"), maj=(d.get("updated") or "")[:10], ne=(d.get("created") or "")[:10])
+        for d in js(f"https://thumbnails.roblox.com/v1/games/icons?universeIds={ids}&size=256x256&format=Webp&returnPolicy=PlaceHolder")["data"]:
+            if d.get("imageUrl"): J[d["targetId"]]["img"] = d["imageUrl"]
+        time.sleep(0.5)
+    # historique des joueurs : un point par heure, 7 jours au plus, pour les jeux du classement
+    h = {int(k): v for k, v in (ancien("rb").get("hist") or {}).items()}; now = int(time.time() // 3600)
+    for i in I: h[i] = [x for x in h.get(i, []) if now - 168 <= x[0] < now] + [[now, J[i]["j"]]]
+    return {"games": list(J.values()), "l": L, "hist": {i: v for i, v in h.items() if i in J}}
+
+# ---------------- ARC Raiders ----------------
+MF = "https://metaforge.app/api/arc-raiders/"
+def arc():
+    I, p = [], 1
+    while True:
+        r = js(f"{MF}items?limit=100&page={p}")
+        for x in r["data"]:
+            if x["item_type"] in ("Cosmetic", "Outfits", "Cosmetics") or x.get("cosmetic"): continue
+            st = {k: v for k, v in (x.get("stat_block") or {}).items() if v not in (0, None, "", "0")}
+            I.append({"id": x["id"], "n": x["name"], "d": x.get("description") or "", "t": x.get("item_type") or "", "r": x.get("rarity") or "", "v": x.get("value") or 0, "img": x.get("icon"), "w": x.get("workbench"), "la": x.get("loot_area"), "st": st})
+        if not r["pagination"]["hasNextPage"]: break
+        p += 1; time.sleep(3.3)  # 20 requêtes par minute au plus
+    time.sleep(3.3); Q = []; p = 1
+    it = lambda L: [[y["item"]["name"], y["quantity"], y["item"].get("icon")] for y in L or [] if y.get("item")]
+    while True:
+        r = js(f"{MF}quests?limit=100&page={p}")
+        for x in r["data"]:
+            Q.append({"id": x["id"], "n": x["name"], "o": [o if isinstance(o, str) else o.get("text", "") for o in x.get("objectives") or []], "t": x.get("trader_name") or "", "img": x.get("image"), "need": it(x.get("required_items")), "rew": it(x.get("rewards")), "pre": [y.get("name") or y.get("id") if isinstance(y, dict) else y for y in ((x.get("manifest") or {}).get("prerequisites") or [])], "y": (x.get("position") or {}).get("y") or 0})
+        if not r["pagination"]["hasNextPage"]: break
+        p += 1; time.sleep(3.3)
+    time.sleep(3.3); A = [{"n": x["name"], "d": x.get("description") or "", "img": x.get("image") or x.get("icon")} for x in js(MF + "arcs?limit=100")["data"]]
+    time.sleep(3.3); T = {k: [[x["id"], x["trader_price"]] for x in v] for k, v in js(MF + "traders")["data"].items() if isinstance(v, list)}
+    if len(I) < 200: raise ValueError("objets ARC Raiders illisibles")
+    return {"items": I, "quests": Q, "arcs": A, "trade": T}
+
+def arc_ev():
+    r = js(MF + "events-schedule")
+    return {"ev": [[e["name"], e["map"], e["startTime"], e["endTime"], e.get("icon")] for e in r["data"]], "sync": r.get("cachedAt")}
+
+# ---------------- Overwatch ----------------
+OW = "https://overfast-api.tekrop.fr/"
+def overwatch():
+    H = js(OW + "heroes?locale=fr-fr"); S = OW + "heroes/stats?platform=pc&gamemode=competitive&region=europe"
+    def det(h):
+        d = js(f"{OW}heroes/{h['key']}?locale=fr-fr"); hp = d.get("hitpoints") or {}
+        P = lambda L: [[x["name"], x["description"], x.get("icon")] for x in L or []]
+        return {"id": h["key"], "n": d["name"], "r": d["role"], "img": h["portrait"], "bg": ((d.get("backgrounds") or [{}])[0]).get("url"), "d": d.get("description"), "loc": d.get("location"), "age": d.get("age"), "hp": [hp.get("health"), hp.get("armor"), hp.get("shields"), hp.get("total")],
+                "ab": P(d.get("abilities")), "mi": P((d.get("perks") or {}).get("minor")), "ma": P((d.get("perks") or {}).get("major"))}
+    st = lambda u: {x["hero"]: [x["pickrate"], x["winrate"], x.get("banrate")] for x in js(u)}
+    with ThreadPoolExecutor(3) as ex: D = list(ex.map(det, H))
+    R = {"all": st(S)}
+    for t in "bronze silver gold platinum emerald diamond master grandmaster".split():
+        try: R[t] = st(S + "&competitive_division=" + t)
+        except Exception as e: print("overwatch", t, e)
+    M = []
+    def mp(m):
+        o = {"id": m["key"], "n": m["name"], "img": m["screenshot"], "g": m["gamemodes"][0], "loc": m.get("location")}
+        try: o["s"] = {k: v[:2] for k, v in st(S + "&map=" + m["key"]).items()}
+        except Exception: pass  # carte pas dans la rotation classée
+        return o
+    with ThreadPoolExecutor(3) as ex: M = list(ex.map(mp, [m for m in js(OW + "maps") if m["gamemodes"] and m["gamemodes"][0] in ("control", "escort", "hybrid", "push", "flashpoint", "clash")]))
+    try: en = {h["key"]: h["name"] for h in js("https://overfast-api.tekrop.fr/heroes?locale=en-us")}
+    except Exception: en = {}
+    for h in D: h["en"] = en.get(h["id"], h["n"])
+    return {"heroes": D, "rank": R, "maps": M}
+
+# ---------------- Deadlock ----------------
+DL = "https://api.deadlock-api.com/v1/"
+def d_txt(x):
+    x = re.sub(r"<svg.*?</svg>", "", x or "", flags=re.S)
+    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>|\{[^}]*\}", " ", x))).replace(" ,", ",").replace(" .", ".").strip()
+def deadlock():
+    H = [h for h in js(DL + "assets/heroes?language=french&only_active=true") if h.get("player_selectable") and not h.get("disabled")]
+    I = js(DL + "assets/items?language=french"); byc = {i["class_name"]: i for i in I}; byi = {i["id"]: i for i in I}
+    hs = {x["hero_id"]: x for x in js(DL + "analytics/hero-stats")}; its = {x["item_id"]: x for x in js(DL + "analytics/item-stats")}
+    ids = [h["id"] for h in H]; tot = sum(x["matches"] for x in hs.values()) / 12
+    out = []
+    for h in H:
+        s, im = hs.get(h["id"]) or {}, h["images"]; n = s.get("matches") or 0
+        pop = {}
+        for k in ("early_game", "mid_game", "late_game"):
+            L = sorted((h.get("popular_items") or {}).get(k) or [], key=lambda x: -x["pick_pct"])[:6]
+            pop[k[:1]] = [[x["item_id"], round(x["pick_pct"], 1), round(x["winrate_pct"], 1)] for x in L if x["item_id"] in byi]
+        ab = [byc[h["items"][f"signature{j}"]] for j in range(1, 5) if h["items"].get(f"signature{j}") in byc]
+        de = h.get("description") or {}
+        out.append({"id": h["id"], "n": h["name"], "img": im.get("icon_hero_card_webp") or im.get("icon_hero_card"), "sm": im.get("icon_image_small_webp") or im.get("icon_image_small"), "col": (h.get("colors") or {}).get("style_hex"), "t": h.get("tags") or [], "cx": h.get("complexity"), "gun": h.get("gun_tag"),
+                    "role": d_txt(de.get("role")), "play": d_txt(de.get("playstyle")), "wr": round(100 * s["wins"] / n, 2) if n else None, "m": n, "pr": round(100 * n / tot, 1) if tot else None,
+                    "kda": [round(s.get(f"total_{x}", 0) / n, 1) for x in ("kills", "deaths", "assists")] if n else None, "pop": pop,
+                    "ab": [[a["name"], d_txt((a.get("description") or {}).get("desc") if isinstance(a.get("description"), dict) else a.get("description"))[:260], a.get("image_webp") or a.get("image")] for a in ab]})
+    ct, sy = {}, {}
+    for x in js(DL + "analytics/hero-counter-stats"):
+        if x["matches_played"] >= 200: ct.setdefault(x["hero_id"], {})[x["enemy_hero_id"]] = round(100 * x["wins"] / x["matches_played"], 1)
+    for x in js(DL + "analytics/hero-synergy-stats"):
+        if x["matches_played"] >= 200:
+            w = round(100 * x["wins"] / x["matches_played"], 1); sy.setdefault(x["hero_id1"], {})[x["hero_id2"]] = w; sy.setdefault(x["hero_id2"], {})[x["hero_id1"]] = w
+    U = []
+    for i in I:
+        if i["type"] != "upgrade" or not i.get("shopable"): continue
+        s = its.get(i["id"]) or {}; de = i.get("description"); de = de if isinstance(de, dict) else {"desc": de}
+        P = []
+        for sec in i.get("tooltip_sections") or []:
+            for a in sec.get("section_attributes") or []:
+                for k in (a.get("elevated_properties") or []) + (a.get("properties") or []) + (a.get("important_properties") or []):
+                    q = (i.get("properties") or {}).get(k if isinstance(k, str) else k.get("important_property") or "") or {}
+                    v = q.get("value")
+                    if q.get("label") and v not in (None, "", 0, "0", "0.0"):
+                        t = f"{q['label']} : {('+' if '{s:sign}' in str(q.get('prefix')) and not str(v).startswith('-') else '')}{re.sub(r'(m|s)$', '', str(v))}{q.get('postfix') or ''}"
+                        if t not in P: P.append(t)
+                if a.get("loc_string") and not de.get("desc"): de = {"desc": a["loc_string"]}
+        U.append({"id": i["id"], "n": i["name"], "s": i["item_slot_type"], "t": i["item_tier"], "c": i.get("cost"), "img": i.get("shop_image_webp") or i.get("image_webp") or i.get("image"), "a": 1 if i.get("is_active_item") else 0, "d": d_txt(de.get("desc"))[:300], "p": P[:8],
+                  "wr": round(100 * s["wins"] / s["matches"], 1) if s.get("matches") else None, "m": s.get("matches") or 0, "bt": round((s.get("avg_buy_time_s") or 0) / 60, 1)})
+    if len(out) < 20 or len(U) < 80: raise ValueError("données Deadlock illisibles")
+    try: en = {h["id"]: h["name"] for h in js(DL + "assets/heroes?language=english&only_active=true")}
+    except Exception: en = {}
+    for h in out: h["en"] = en.get(h["id"], h["n"])
+    return {"heroes": out, "ct": {a: {b: w for b, w in v.items() if b in ids} for a, v in ct.items() if a in ids}, "sy": {a: {b: w for b, w in v.items() if b in ids} for a, v in sy.items() if a in ids}, "items": U}
+
+SRC = {"g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+
+def main(force=(), seuls=()):
+    os.makedirs(C, exist_ok=True)
+    def un(k):
+        f, age = SRC[k]; p = os.path.join(C, f"jeux_{k}.json")
+        if k not in force and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
+        try:
+            d = f(); d["at"] = int(time.time() * 1000)
+            json.dump(d, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); os.replace(p + ".tmp", p)
+            return f"{k}: ok"
+        except Exception as e:
+            return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
+    with ThreadPoolExecutor(5) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+
+if __name__ == "__main__":
+    try: sys.stdout.reconfigure(encoding="utf-8")
+    except Exception: pass
+    a = [x for x in sys.argv[1:] if x in SRC]
+    main(force=a, seuls=a)

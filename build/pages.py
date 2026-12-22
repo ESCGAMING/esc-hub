@@ -1,6 +1,6 @@
 # Pages légères de la version en ligne (une par sujet) : Google peut les lire et chacune a son aperçu quand on partage le lien.
 # Appelé par build.py --web. Les données sont celles du site, rien n'est ajouté.
-import datetime, html, os, re
+import datetime, html, json, os, re
 
 U = "https://escgaming.github.io/esc-hub/"
 e = lambda x: html.escape(str(x if x is not None else ""))
@@ -87,17 +87,112 @@ def generer(d, web):
                 C += table(["Emplacement", "Accessoire"], [[td(a[0]), td(a[1])] for a in B[0]["att"]]) + (f"<p>Code du build : <b>{e(B[0]['code'])}</b></p>" if B[0].get("code") else "")
         P.append((ch, f"{nom} : les armes méta et leurs classes", f"Les {len(x['top'])} meilleures armes de {nom} en ce moment, avec les accessoires et le code du build à copier.", k + "_meta", "Voir toutes les classes", C, None))
 
+    # ---- GTA 6, Roblox, ARC Raiders, Overwatch, Deadlock ----
+    v1 = lambda x, u=" %": "" if x is None else f"{x:.1f}".replace(".", ",") + u
+    mil = lambda x: f"{x:,}".replace(",", " ")
+    g = d.get("g6") or {}
+    if g.get("cars"):
+        P.append(("gta-6/vehicules", "GTA 6 : la liste de tous les véhicules", f"Les {len(g['cars'])} véhicules de GTA 6 connus à ce jour, avec leur marque, leur année et leur photo.", "g6_cars", "Cocher les véhicules de mon garage",
+            table(["", "Véhicule", "Marque", "Année", "Nouveau ?"], [[im(c.get("img"), c["n"]), td(c["n"]), td(c.get("manu")), td(c.get("make")), td("Oui" if c.get("new") else "")] for c in g["cars"]]), None))
+        ch, C = None, ""
+        for m in g["miss"]:
+            if m["c"] != ch: C += ("</ol>" if ch else "") + f"<h2>{e(m['c'])}</h2><ol>"; ch = m["c"]
+            C += f"<li>{e(m['n'])}</li>"
+        P.append(("gta-6/missions", "GTA 6 : la liste des missions, sans spoiler", f"Les {len(g['miss'])} missions de GTA 6 déjà répertoriées, chapitre par chapitre, avec une liste à cocher. Aucun résumé n'est affiché ici.", "g6_miss", "Cocher mes missions", C + "</ol>", None))
+    rb = d.get("rb") or {}
+    if (rb.get("l") or {}).get("top"):
+        G = {x["id"]: x for x in rb["games"]}; T = [G[i] for i in rb["l"]["top"] if i in G]
+        P.append(("roblox/jeux-les-plus-joues", "Roblox : les jeux les plus joués en ce moment", f"Le classement des {len(T)} jeux Roblox les plus joués, avec le nombre de joueurs et les avis, mis à jour toutes les heures.", "rb_top", "Voir les tendances et les hausses",
+            table(["", "N°", "Jeu", "Joueurs", "Avis positifs"], [[im(x.get("img"), x["n"]), td(k, "n"), td(x["n"]), td(mil(x["j"]), "n"), td(f"{100*x['up']/max(1,x['up']+x['dn']):.0f} %", "n")] for k, x in enumerate(T, 1)]), T[0].get("img")))
+    ar = d.get("ar") or {}
+    if ar.get("quests"):
+        N = {}
+        for x in ar["quests"]:
+            for n, c, i in x["need"]: z = N.setdefault(n, [0, i, []]); z[0] += c; z[2].append(x["n"])
+        L = sorted(N.items(), key=lambda z: (-len(z[1][2]), -z[1][0]))
+        P.append(("arc-raiders/objets-a-garder", "ARC Raiders : les objets à garder pour les quêtes", f"Les {len(L)} objets que les quêtes d'ARC Raiders demandent, avec la quantité totale. Ne les vends pas et ne les recycle pas.", "ar_need", "Cocher mes quêtes",
+            table(["", "Objet", "Quantité", "Quêtes"], [[im(z[1], n), td(n), td(z[0], "n"), td(", ".join(z[2]))] for n, z in L]), None))
+    ow = d.get("ow") or {}
+    ROL = {"tank": "Tank", "damage": "Dégâts", "support": "Soutien"}
+    if (ow.get("rank") or {}).get("all"):
+        A = ow["rank"]["all"]; L = sorted([h for h in ow["heroes"] if (A.get(h["id"]) or [None]*3)[1] is not None], key=lambda h: -A[h["id"]][1])
+        P.append(("overwatch/meilleurs-heros", "Overwatch : les héros qui gagnent le plus", f"Le taux de victoire, de choix et de bannissement des {len(L)} héros d'Overwatch en parties classées, d'après les statistiques officielles.", "ow_meta", "Voir selon mon rang",
+            table(["", "Héros", "Rôle", "Victoires", "Choisi", "Banni"], [[im(h["img"], h["n"]), td(h["n"]), td(ROL[h["r"]])] + [td(v1(A[h["id"]][k]), "n") for k in (1, 0, 2)] for h in L]), L[0]["img"]))
+    dl = d.get("dl") or {}
+    if dl.get("heroes"):
+        L = sorted([h for h in dl["heroes"] if h.get("wr")], key=lambda h: -h["wr"]); H = {str(h["id"]): h for h in dl["heroes"]}
+        fort = lambda h: ", ".join(H[k]["n"] for k, _ in sorted(dl["ct"].get(str(h["id"]), {}).items(), key=lambda z: -z[1])[:3] if k in H)
+        P.append(("deadlock/meilleurs-heros", "Deadlock : les meilleurs héros et leurs contres", f"Le taux de victoire des {len(L)} héros de Deadlock et ceux contre qui ils gagnent le plus, calculés sur des parties réelles.", "dl_meta", "Trouver qui jouer contre l'équipe d'en face",
+            table(["", "Héros", "Victoires", "Présence", "Fort contre"], [[im(h["sm"] or h["img"], h["n"]), td(h["n"]), td(v1(h["wr"]), "n"), td(v1(h["pr"]), "n"), td(fort(h))] for h in L]), L[0]["img"]))
+
+    # ---- versions anglaises (mêmes données ; noms anglais quand la source les donne) ----
+    EN = {}  # chemin français -> (chemin, titre, description, bouton, corps)
+    try: NE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_en.json"), encoding="utf-8"))
+    except Exception: NE = {}
+    RA = {"Commun": "Common", "Peu commun": "Uncommon", "Rare": "Rare", "Épique": "Epic", "Légendaire": "Legendary", "Exotique": "Exotic"}
+    usd = lambda x: "$" + f"{num(x):,}" if num(x) else ""
+    pt = lambda x: "" if x is None else f"{x:.1f}%"
+    if NE:
+        ne = lambda i: NE.get(i["id"], i["name"])
+        EN["rob-run/objets-de-valeur"] = ("rob-run/valuables", "ROB RUN: sell price of every valuable", f"Sell prices for all {len(val)} valuables in ROB RUN, from most to least expensive, at criminal level 1 and level 5.", "Open the full guide",
+            table(["", "Item", "Rarity", "Price at level 1", "Price at level 5"], [[im(pic(i), ne(i)), td(ne(i)), td(RA.get(i.get("rarity"), "")), td(usd(prix(i)), "n"), td(usd(((i.get("levels") or {}).get("Prix de vente") or [""])[-1]), "n")] for i in val]))
+        EN["rob-run/cargaisons"] = ("rob-run/cargo", "ROB RUN: price of every cargo", f"What the {len(car)} cargo crates in ROB RUN pay at the smuggler, at criminal level 1 and level 5.", "See what is inside",
+            table(["", "Cargo", "Rarity", "Smuggler (level 1)", "Level 5"], [[im(pic(i), ne(i)), td(ne(i)), td(RA.get(i.get("rarity"), "")), td(usd(prix(i)), "n"), td(usd(((i.get("levels") or {}).get("Remise au contrebandier") or [""])[-1]), "n")] for i in car]))
+        if d.get("troc"):
+            nk = lambda k: NE.get(k, k)
+            EN["rob-run/trocs-de-lenny"] = ("rob-run/lenny-trades", "ROB RUN: every Lenny trade", f"All {len(d['troc'])} trades you can make with Lenny in ROB RUN: what you give and what you get.", "Tick what I already have",
+                table(["", "You get", "You give"], [[im(pic(by[x["out"]]), "") if x["out"] in by else "<td></td>", td(nk(x["out"])), td(" + ".join(f"{(n['n'] or 1):,} × " + nk(n["id"]) for n in x["in"]))] for x in d["troc"]]))
+    if W:
+        TE = {"PISTOL": "Pistol", "SUBMACHINEGUN": "SMG", "RIFLE": "Rifle", "SNIPER_RIFLE": "Sniper rifle", "SHOTGUN": "Shotgun", "MACHINEGUN": "Machine gun"}
+        L = sorted([w for w in W if w["ty"] in TE], key=lambda w: w["p"])
+        EN["cs2/armes"] = ("cs2/weapons", "CS2: price and base damage of every weapon", f"Price, side and base damage for all {len(L)} guns in Counter-Strike 2, read from the game files.", "Open the buy simulator",
+            table(["", "Weapon", "Type", "Side", "Price", "Base damage"], [[im(w["img"], w["n"]), td(w["n"]), td(TE[w["ty"]]), td({"t": "T", "ct": "CT"}.get(w["s"], "Both")), td(f"${w['p']}", "n"), td(f"{w['d']:g}" + (f" × {w['nb']}" if w["nb"] > 1 else ""), "n")] for w in L]))
+    if g.get("cars"):
+        EN["gta-6/vehicules"] = ("gta-6/vehicles", "GTA 6: full vehicle list", f"All {len(g['cars'])} GTA 6 vehicles known so far, with maker, year and picture.", "Track my garage",
+            table(["", "Vehicle", "Maker", "Year", "New?"], [[im(c.get("img"), c["n"]), td(c["n"]), td(c.get("manu")), td(c.get("make")), td("Yes" if c.get("new") else "")] for c in g["cars"]]))
+        C = re.sub(r"<h2>.*?</h2>", lambda m: m[0], next(x[5] for x in P if x[0] == "gta-6/missions"))
+        EN["gta-6/missions"] = ("gta-6/missions", "GTA 6: mission list, spoiler free", f"The {len(g['miss'])} GTA 6 missions listed so far, chapter by chapter, with a checklist. No summaries on this page.", "Tick my missions", C)
+    if (rb.get("l") or {}).get("top"):
+        T = [G[i] for i in rb["l"]["top"] if i in G]
+        EN["roblox/jeux-les-plus-joues"] = ("roblox/most-played-games", "Roblox: most played games right now", f"The {len(T)} most played Roblox games with live player counts and ratings, updated every hour.", "See what is trending",
+            table(["", "#", "Game", "Players", "Positive ratings"], [[im(x.get("img"), x["n"]), td(k, "n"), td(x["n"]), td(f"{x['j']:,}", "n"), td(f"{100*x['up']/max(1,x['up']+x['dn']):.0f}%", "n")] for k, x in enumerate(T, 1)]))
+    if ar.get("quests"):
+        L = sorted(N.items(), key=lambda z: (-len(z[1][2]), -z[1][0]))
+        EN["arc-raiders/objets-a-garder"] = ("arc-raiders/items-to-keep", "ARC Raiders: items to keep for quests", f"The {len(L)} items ARC Raiders quests ask for, with the total amount you need. Do not sell or recycle them.", "Tick my quests",
+            table(["", "Item", "Amount", "Quests"], [[im(z[1], n), td(n), td(z[0], "n"), td(", ".join(z[2]))] for n, z in L]))
+    if (ow.get("rank") or {}).get("all"):
+        L = sorted([h for h in ow["heroes"] if (A.get(h["id"]) or [None]*3)[1] is not None], key=lambda h: -A[h["id"]][1])
+        EN["overwatch/meilleurs-heros"] = ("overwatch/best-heroes", "Overwatch: heroes with the highest win rate", f"Win, pick and ban rates for all {len(L)} Overwatch heroes in ranked, from Blizzard's official stats (PC, Europe).", "Filter by my rank",
+            table(["", "Hero", "Role", "Win rate", "Pick rate", "Ban rate"], [[im(h["img"], h["en"]), td(h["en"]), td(h["r"].capitalize())] + [td(pt(A[h["id"]][k]), "n") for k in (1, 0, 2)] for h in L]))
+    if dl.get("heroes"):
+        L = sorted([h for h in dl["heroes"] if h.get("wr")], key=lambda h: -h["wr"])
+        fen = lambda h: ", ".join(H[k]["en"] for k, _ in sorted(dl["ct"].get(str(h["id"]), {}).items(), key=lambda z: -z[1])[:3] if k in H)
+        EN["deadlock/meilleurs-heros"] = ("deadlock/best-heroes", "Deadlock: best heroes and counters", f"Win rates for all {len(L)} Deadlock heroes and who they beat most often, based on real matches.", "Find a counter pick",
+            table(["", "Hero", "Win rate", "Presence", "Strong against"], [[im(h["sm"] or h["img"], h["en"]), td(h["en"]), td(pt(h["wr"]), "n"), td(pt(h["pr"]), "n"), td(fen(h))] for h in L]))
+
     SRC = {"rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
-           "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision."}
-    for ch, ti, ds, tab, bt, corps, img in P:
-        R = "../" * (ch.count("/") + 1); img = img or U + "partage.jpg"
-        nav = "".join(f'<a href="{R}{c}/">{e(t2)}</a>' for c, t2, *_ in P if c != ch)
+           "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
+           "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
+           "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}
+    JEN = f"{now.day} {'January February March April May June July August September October November December'.split()[now.month-1]} {now.year}"
+    TOUT = [(ch, ti, ds, tab, bt, corps, img, "fr", EN[ch][0] if ch in EN else None) for ch, ti, ds, tab, bt, corps, img in P]
+    for fr, (c, ti, ds, bt, corps) in EN.items():
+        o = next(x for x in P if x[0] == fr)
+        TOUT.append(("en/" + c, ti, ds, o[3], bt, corps.replace('src="../../', 'src="../../../'), o[6], "en", fr))
+    for ch, ti, ds, tab, bt, corps, img, lg, jum in TOUT:
+        R = "../" * (ch.count("/") + 1); img = img or U + "partage.jpg"; en = lg == "en"
+        if jum and not en: jum = "en/" + jum
+        alt = "".join(f'<link rel="alternate" hreflang="{a}" href="{U}{b}/">' for a, b in ((lg, ch), ("fr" if en else "en", jum), ("x-default", ch if en else jum))) if jum else ""
+        lang = f' <a style="margin-left:auto" hreflang="{"fr" if en else "en"}" href="{R}{jum}/">{"Français" if en else "English"}</a>' if jum else ""
+        nav = "".join(f'<a href="{R}{x[0]}/">{e(x[1])}</a>' for x in TOUT if x[0] != ch and x[7] == lg)
+        src = SRC[ch.split("/")[1 if en else 0]]
+        if en: src = src.replace("Données et images :", "Data and pictures:").replace("Données :", "Data:").replace("fichiers du jeu suivis par", "game files tracked by").replace(", images ByMykel", ", pictures ByMykel").replace("classements publics de Roblox", "public Roblox charts").replace(", via ", ", through ")
         os.makedirs(os.path.join(web, *ch.split("/")), exist_ok=True)
         open(os.path.join(web, *ch.split("/"), "index.html"), "w", encoding="utf-8").write(f"""<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ti)} · ESC</title>
-<meta name="description" content="{e(ds)}"><link rel="canonical" href="{U}{ch}/"><link rel="icon" type="image/png" href="{R}icon-192.png"><meta name="theme-color" content="#12151c">
+<html lang="{lg}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(ti)} · ESC</title>
+<meta name="description" content="{e(ds)}"><link rel="canonical" href="{U}{ch}/">{alt}<link rel="icon" type="image/png" href="{R}icon-192.png"><meta name="theme-color" content="#12151c">
 <meta property="og:type" content="article"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}{ch}/"><meta property="og:title" content="{e(ti)}"><meta property="og:description" content="{e(ds)}"><meta property="og:image" content="{e(img)}"><meta name="twitter:card" content="summary_large_image">
-<style>{CSS}</style></head><body><header><img src="{R}icon-192.png" alt=""><a href="{R}">ESC, guides et outils de jeux</a></header>
-<main><h1>{e(ti)}</h1><p>{e(ds)}</p><a class="b" href="{R}#{tab}">{e(bt)}</a><p class="m">Page mise à jour le {jour}.</p>
-{corps}</main><footer><h2>Autres pages</h2><nav>{nav}</nav><p class="m">Site de fans non officiel. {SRC[ch.split('/')[0]]}</p></footer></body></html>""")
-    return [(ch, ti) for ch, ti, *_ in P]
+<style>{CSS}</style></head><body><header><img src="{R}icon-192.png" alt=""><a href="{R}">{"ESC, gaming guides and tools" if en else "ESC, guides et outils de jeux"}</a>{lang}</header>
+<main><h1>{e(ti)}</h1><p>{e(ds)}</p><a class="b" href="{R}#{tab}">{e(bt)}</a><p class="m">{"Page updated on " + JEN + ". The full site is in French, with an English button at the top." if en else "Page mise à jour le " + jour + "."}</p>
+{corps}</main><footer><h2>{"More pages" if en else "Autres pages"}</h2><nav>{nav}</nav><p class="m">{"Unofficial fan site." if en else "Site de fans non officiel."} {src}</p></footer></body></html>""")
+    return [(x[0], x[1], x[3], x[7]) for x in TOUT]

@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "lo", "bs", "cod"):
+for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -163,7 +163,7 @@ t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M")
 assert '<script src="data.js"></script>' in t
 if WEB:
     U = "https://escgaming.github.io/esc-hub/"
-    ds = "Prix, clés, cargaisons, trocs de Lenny, carte et serveurs ROB RUN. Boutique Fortnite, guides par carte CS2, Valorant et MW4, méta LoL, Brawl Stars et Warzone. Gratuit, sans pub."
+    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
     head = f"""<meta name="description" content="{ds}">
 <link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">
@@ -177,13 +177,14 @@ if WEB:
         PG = pages.generer(d, WEB)
     except Exception as e:  # une page légère ratée ne doit jamais bloquer le site
         print("::warning::pages légères :", repr(e)); PG = []
-    t = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + "<noscript><nav>" + "".join(f'<a href="{c}/">{n}</a> ' for c, n in PG) + "</nav></noscript>", t, count=1)
-    t = t.replace("Site de fans non officiel, ROB RUN © Kefir.", "Site de fans non officiel, ROB RUN © Kefir. Pages à partager : " + " · ".join(f'<a class="lnk" href="{c}/">{n.split(" : ")[0] + " (" + c.split("/")[1].replace("-", " ") + ")"}</a>' for c, n in PG) + ".", 1) if PG else t
+    t = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + "<noscript><nav>" + "".join(f'<a href="{c}/">{n}</a> ' for c, n, *_ in PG) + "</nav></noscript>", t, count=1)
+    t = t.replace("Site de fans non officiel, ROB RUN © Kefir.", "Site de fans non officiel, ROB RUN © Kefir. Pages à partager : " + " · ".join(f'<a class="lnk" href="{c}/">{n.split(" : ")[0] + " (" + c.split("/")[1].replace("-", " ") + ")"}</a>' for c, n, _t, _l in PG if _l == "fr") + ".", 1) if PG else t
+    js += "\nwindow.ESC_PG=" + json.dumps({_t: c for c, n, _t, _l in PG if _l == "fr"}) + ";"
     open(os.path.join(WEB, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', "<script>" + js + "</script>"))
     for f in os.listdir(os.path.join(B, "web")):
         shutil.copyfile(os.path.join(B, "web", f), os.path.join(WEB, f))
     open(os.path.join(WEB, "robots.txt"), "w").write("User-agent: *\nAllow: /\nSitemap: " + U + "sitemap.xml\n")
-    open(os.path.join(WEB, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + U + "</loc><lastmod>" + datetime.date.today().isoformat() + "</lastmod></url>" + "".join(f"<url><loc>{U}{c}/</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>" for c, _ in PG) + "</urlset>\n")
+    open(os.path.join(WEB, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + U + "</loc><lastmod>" + datetime.date.today().isoformat() + "</lastmod></url>" + "".join(f"<url><loc>{U}{c}/</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>" for c, *_ in PG) + "</urlset>\n")
     print(f"version web : index.html {os.path.getsize(os.path.join(WEB, 'index.html'))//1024} KB, {len(imgs)} objets, {len(os.listdir(os.path.join(WEB, 'media')))} médias")
     sys.exit(0)
 t = t.replace("<!--WEBHEAD-->\n", "")
