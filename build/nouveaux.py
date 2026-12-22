@@ -6,7 +6,7 @@
 #   Overwatch   : overfast-api.tekrop.fr (données du site officiel de Blizzard)
 #   Deadlock    : deadlock-api.com (statistiques de la communauté)
 import datetime
-import html, json, os, re, sys, time, urllib.parse, urllib.request
+import html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 B = os.path.dirname(os.path.abspath(__file__))
@@ -1015,7 +1015,342 @@ def tft():
     pa = re.search(r"rls-(\d+\.\d+)", F["_metadata"].get("release") or "")
     return {"v": V, "set": st, "nom": {19: "Prismatic Tour"}.get(st, ""), "pa": pa[1] if pa else "", "c": c, "t": t, "i": I, "a": A, "n": n, "T": {"c": Tf, "t": tf, "i": If, "a": Af, "n": nf, "r": [F["roles"][x] for x in ro]}}
 
-SRC = {"tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---- Path of Exile 2 : données du jeu (repoe-fork, licence MIT) et prix (API économie publique de poe.ninja) ----
+PE = "https://repoe-fork.github.io/poe2/"
+PE_CL = ["Metadata/Characters/Str/StrFourb", "Metadata/Characters/Int/IntFourb", "Metadata/Characters/Dex/DexFour", "Metadata/Characters/Dex/DexFourb", "Metadata/Characters/Int/IntFour", "Metadata/Characters/StrDex/StrDexFourb", "Metadata/Characters/DexInt/DexIntFourb", "Metadata/Characters/StrInt/StrIntFourb", "Metadata/Characters/StrDex/StrDexFour", "Metadata/Characters/DexInt/DexIntFour"]
+PE_K = ["Warrior", "Sorceress", "Ranger", "Huntress", "Witch", "Mercenary", "Monk", "Druid", "Duelist", "Shadow"]
+PE_EQ = ["One Hand Sword", "Two Hand Sword", "Dagger", "TrapTool", "One Hand Mace", "Two Hand Mace", "Spear", "Warstaff", "Bow", "Crossbow", "Wand", "Staff", "Sceptre", "Talisman", "Quiver", "Focus", "Buckler", "Targe", "TowerShield", "CrestShield", "Helmet", "Body Armour", "Gloves", "Boots", "Ring", "Amulet", "Belt", "Jewel", "LifeFlask", "ManaFlask", "UtilityFlask"]
+
+def pe_num(h, v):
+    for x in h:
+        if x == "negate": v = -v
+        elif x.startswith("milliseconds_to_seconds"): v = v / 1000
+        elif x.startswith("per_minute_to_per_second"): v = v / 60
+        elif x.startswith("divide_by_ten"): v = v / 10
+        elif x.startswith("divide_by_one_hundred"): v = v / 100
+        elif x == "add_one": v = v + 1
+        else: return None
+    v = round(v, 2); return str(int(v) if v == int(v) else v)
+
+def pe_stats(st, I, lang):
+    """statistiques brutes -> phrases officielles ; renvoie (phrases, nombre non traduit)"""
+    vus, out, rate = set(), [], 0
+    for k in st:
+        e = I.get(k)
+        if not e: rate += 1; continue
+        if id(e) in vus: continue
+        vus.add(id(e)); val = [st.get(i, 0) or 0 for i in e["ids"]]; ok = 0
+        for v in e.get(lang) or e.get("English") or []:
+            bon = True
+            for c, x in zip(v["condition"], val):
+                d = (c.get("min") is None or x >= c["min"]) and (c.get("max") is None or x <= c["max"])
+                if c.get("negated"): d = not d
+                bon = bon and d
+            if not bon: continue
+            t = v["string"]; mal = 0
+            for n, (f, h) in enumerate(zip(v["format"], v["index_handlers"])):
+                if "{%d" % n not in t: continue
+                y = pe_num(h, val[n])
+                if y is None: mal = 1; break
+                t = re.sub(r"\{%d(?::[^}]*)?\}" % n, lambda _: ("+" if f.startswith("+") and not y.startswith("-") else "") + y, t)
+            if not mal: out.append(t); ok = 1
+            break
+        if not ok and any(val): rate += 1
+    return out, rate
+
+def pe_ch(L, f):
+    return js(PE + ("French/" if L == "fr" else "") + f + ".min.json")
+
+GGG = "https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/main/assets/"  # export officiel de Grinding Gear Games
+def pe_art(asc):
+    """portraits des classes et ascendances, réduits, gardés en cache"""
+    p = os.path.join(C, "pe_art.json"); A = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else dict(ancien("pe").get("ar") or {})
+    want = PE_K + [a["id"] for a in asc]
+    if any(k not in A for k in want):
+        try:
+            import base64, io
+            from PIL import Image
+            for k in PE_K:
+                if all(w in A for w in want if w.startswith(k)): continue
+                F = js(GGG + f"background-{k.lower()}.json")["frames"]
+                with urllib.request.urlopen(GGG + f"background-{k.lower()}.webp", timeout=90) as r: im = Image.open(io.BytesIO(r.read())).convert("RGBA")
+                for w in want:
+                    if not w.startswith(k): continue
+                    f = F.get(f"class{k}:Class{w[len(k):] or 0}")
+                    if not f: continue
+                    f = f["frame"]; b = io.BytesIO(); im.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"])).resize((340, 340), Image.LANCZOS).save(b, "WEBP", quality=78); A[w] = "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+            json.dump(A, open(p, "w", encoding="utf-8"))
+        except Exception as e: print("  poe2 portraits :", repr(e)[:120])
+    return {k: A[k] for k in want if k in A}
+
+def poe2():
+    F = ["characters", "ascendancies", "skill_gems", "skills", "base_items", "item_classes", "augments", "keywords", "uniques", "world_areas", "mods", "mods_by_base", "stat_translations/stat_descriptions", "stat_translations/passive_skill_stat_descriptions"]
+    with ThreadPoolExecutor(5) as ex: R = list(ex.map(lambda a: pe_ch(*a), [(l, f) for l in ("fr", "en") for f in F]))
+    N = len(F); fr = dict(zip(F, R[:N])); en = dict(zip(F, R[N:])); TR = js(PE + "passive_skill_trees/Default.min.json"); TF = js(PE + "French/passive_skill_trees/Default.min.json")
+    art = lambda p: "" if not p or p.endswith("/.dds") else re.sub(r"^Art/|\.dds$", "", p)
+    T = {"fr": {}, "en": {}}; LG = (("fr", fr, "French"), ("en", en, "English")); mal = lambda s: not s or "DNT" in s or s in ("Coming Soon", "WIP")
+    IT = {}
+    for l, d, _ in LG:
+        I = {}
+        for f in F[-2:]:
+            for x in d[f]:
+                for i in x["ids"]: I[i] = x
+        IT[l] = I
+    # --- classes et ascendances
+    ch = {c["metadata_id"]: c for c in fr["characters"]}; che = {c["metadata_id"]: c for c in en["characters"]}; cl = []; asc = []
+    for k, m in zip(PE_K, PE_CL):
+        c = ch[m]; b = c["base_stats"]; cl.append({"k": k, "s": [b["strength"], b["dexterity"], b["intelligence"], b["life"], b["mana"]]})
+        for l, D in (("fr", ch), ("en", che)): T[l].setdefault("c", {})[k] = [D[m]["name"], D[m]["description"]]
+        for i in (1, 2, 3):
+            a = en["ascendancies"].get(f"{k}{i}")
+            if not a or a["disabled"] or mal(a["name"]): continue
+            asc.append({"id": f"{k}{i}", "c": k})
+            for l, d, _ in LG: T[l].setdefault("a", {})[f"{k}{i}"] = [d["ascendancies"][f"{k}{i}"]["name"], (d["ascendancies"][f"{k}{i}"]["flavour_text"] or "").replace("\r\n", " ")]
+    # --- gemmes
+    G, S_, noms = [], [], {}; g0 = en["skill_gems"]; sup = {}
+    def sorti(x): return not mal(x["base_item"]["display_name"]) and (x.get("crafting_types") or x.get("is_lineage")) and x.get("icon_dds_file")
+    ctn = []
+    for k, x in g0.items():
+        if not sorti(x): continue
+        s = en["skills"].get((x["grants_skills"] or [""])[0]); sf = fr["skills"].get((x["grants_skills"] or [""])[0]); y = fr["skill_gems"].get(k)
+        if not s or not sf or not y: continue
+        for c in x.get("crafting_types") or []:
+            if c not in ctn: ctn.append(c); T["en"].setdefault("ct", []).append(c); T["fr"].setdefault("ct", []).append(y["crafting_types"][x["crafting_types"].index(c)])
+        w = x["requirement_weights"]; o = {"id": k.split("/")[-1], "co": x["color"], "ic": re.sub(r"^.*/$", "", art(x["icon_dds_file"])), "w": [w["strength"], w["dexterity"], w["intelligence"]], "ty": [ctn.index(c) for c in x.get("crafting_types") or []], "cl": x["crafting_level"], "tg": [t for t in x["tags"] if t not in ("strength", "dexterity", "intelligence", "grants_active_skill", "support")]}
+        if x["gem_type"] == "support":
+            if mal(x.get("support_text")) or "DNT" in x["support_text"]: continue
+            o["li"] = 1 if x.get("is_lineage") else 0; o["mc"] = (s.get("static") or {}).get("cost_multiplier") or 100; o["rs"] = sum((q["static"].get("reservation_multiplier") or 0) for q in s["stat_sets"][:1])
+            for l, d, _ in LG:
+                q = d["skills"][x["grants_skills"][0]]; li = [t for z in q["stat_sets"] for t in (z["static"].get("stat_text") or {}).values()]
+                T[l].setdefault("s", {})[o["id"]] = [d["skill_gems"][k]["base_item"]["display_name"], d["skill_gems"][k]["support_text"], li]
+            sup[k] = o["id"]; S_.append(o); continue
+        A = s["active_skill"]
+        if not A["description"]: continue
+        o["sp"] = 1 if x["gem_type"] == "spirit" else 0; o["rk"] = x.get("recommended_supports") or []; o["ct"] = s.get("cast_time") or 0; pl = s["per_level"]
+        o["cost"] = [(pl.get(str(n)) or {}).get("costs") or {} for n in range(1, 21)]; cn = sorted({c for z in o["cost"] for c in z}); o["cost"] = {c: [z.get(c, 0) for z in o["cost"]] for c in cn}
+        rs = [((pl.get(str(n)) or {}).get("reservations") or {}).get("spirit") for n in (1, 20)]; o["rv"] = rs[0] or ((s.get("static") or {}).get("reservations") or {}).get("spirit") or 0
+        o["cd"] = (pl.get("1") or {}).get("cooldown") or (s.get("static") or {}).get("cooldown") or 0
+        z0 = s["stat_sets"][0]["static"] if s["stat_sets"] else {}; o["cr"] = z0.get("crit_chance") or 0; o["dm"] = [(((s["stat_sets"][0]["per_level"].get(str(n)) or {}).get("damage_multiplier")) or z0.get("damage_multiplier") or 0) for n in (1, 20)] if s["stat_sets"] else [0, 0]
+        o["wr"] = A.get("weapon_restrictions") or []; o["n"] = []; NU = []
+        for l, d, _ in LG:
+            q = d["skills"][x["grants_skills"][0]]; li = []; nu = []
+            for z in q["stat_sets"]:
+                P = [((z["per_level"].get(str(n)) or {}).get("stat_text") or {}) for n in range(1, 21)]; sec = []
+                for kk in dict.fromkeys(a for p in P for a in p):
+                    V = [p.get(kk) for p in P]; m = [re.sub(r"\d+(?:[.,]\d+)?", "#", v) if v else None for v in V]
+                    if None not in m and len(set(m)) == 1 and "#" in m[0]: sec.append([m[0]]); nu.append([re.findall(r"\d+(?:[.,]\d+)?", v) for v in V])
+                    elif V[-1]: sec.append(V[-1])
+                sec += list((z["static"].get("stat_text") or {}).values()); lb = z.get("label"); li.append([(lb[1] if isinstance(lb, list) else lb) or "", sec])
+            qs = [t for z in q["stat_sets"][:1] for t in [re.sub(r"\{[^}]*\}", "§", u["stat"]) for u in z["static"].get("quality_stats") or []]]
+            T[l].setdefault("g", {})[o["id"]] = [d["skill_gems"][k]["base_item"]["display_name"], q["active_skill"]["description"], li, qs]; NU.append(nu)
+        nb = lambda nu: [[[(lambda v: int(v) if v == int(v) else v)(float(y_.replace(",", "."))) for y_ in z] for z in nn] for nn in nu]
+        o["n"] = nb(NU[1])
+        if nb(NU[0]) != o["n"]: o["nf"] = nb(NU[0])  # ordre des nombres différent en français
+        o["q"] = [[round(v / 1000 * 20, 2) for v in u["stats"].values()] for u in z0.get("quality_stats") or []]
+        G.append(o)
+    for o in G: o["rk"] = [sup[k] for k in o["rk"] if k in sup][:12]
+    # --- runes et noyaux
+    R_ = []; B, BF = en["base_items"], fr["base_items"]
+    for k, x in en["augments"].items():
+        b = B.get(k)
+        if not b or mal(b["name"]) or b["release_state"] != "released" or not x["categories"]: continue
+        i = k.split("/")[-1]; R_.append({"id": i, "t": x["type_id"], "l": x.get("required_level") or 0, "ic": art(b["visual_identity"]["dds_file"]), "c": list(x["categories"]), "li": x.get("limit") or ""})
+        for l, d, _ in LG: T[l].setdefault("r", {})[i] = [d["base_items"][k]["name"], [[(lambda g_: g_ if isinstance(g_, str) else ", ".join(g_))(c.get("target") or q_), c.get("stat_text") or [], c.get("bonded_stat_text") or []] for q_, c in d["augments"][k]["categories"].items()], re.sub(r"\[[^|\]]*\|([^\]]*)\]", r"\1", d["augments"][k]["type_name"])]
+    # --- bases et affixes
+    E_, MI, mods = [], {}, []; Me, Mf = en["mods"], fr["mods"]; J = {}
+    def mod(k):
+        if k not in MI:
+            m = Me[k]; MI[k] = len(mods); mods.append(m["required_level"])
+            for l, d in (("en", Me), ("fr", Mf)): T[l].setdefault("m", []).append([d[k].get("text") or "", d[k].get("name") or ""])
+        return MI[k]
+    for k, b in B.items():
+        if b["item_class"] not in PE_EQ or mal(b["name"]) or b["release_state"] != "released" or not b["tags"] or "not_for_sale" in b["tags"]: continue
+        p = b["properties"]; r = b.get("requirements") or {}; rg = lambda v: v.get("min") if isinstance(v, dict) else v
+        q = {a: rg(p[c]) for a, c in (("pm", "physical_damage_min"), ("px", "physical_damage_max"), ("at", "attack_time"), ("cr", "critical_strike_chance"), ("rg", "range"), ("ar", "armour"), ("ev", "evasion"), ("es", "energy_shield"), ("bl", "block"), ("ms", "movement_speed")) if p.get(c)}
+        E_.append({"k": k, "id": k.split("/")[-1], "c": PE_EQ.index(b["item_class"]), "l": b["drop_level"], "rq": [r.get("level", 0), r.get("strength", 0), r.get("dexterity", 0), r.get("intelligence", 0)] if r else [0, 0, 0, 0], "p": q, "ic": art(b["visual_identity"]["dds_file"]), "im": [mod(i) for i in b["implicits"] if i in Me and i in Mf]})
+        for l, d, _ in LG: T[l].setdefault("b", {})[k.split("/")[-1]] = d["base_items"][k]["name"]
+    par = {b["k"]: n for n, b in enumerate(E_)}; AF = []
+    for c in en["mods_by_base"].values():
+        for v in c.values():
+            z = [par[b] for b in v["bases"] if b in par]
+            if not z: continue
+            g = {}
+            for ty in ("prefix", "suffix", "corrupted"):
+                h = []
+                for f, ms in (v["mods"].get(ty) or {}).items():
+                    q = [mod(m) for m in sorted(ms, key=lambda m: -ms[m]) if m in Me and m in Mf and Me[m].get("text")]
+                    if q: h.append(q)
+                g[ty[0]] = h
+            for b in z: E_[b]["a"] = len(AF)
+            AF.append(g)
+    cn = {}
+    for l, d, _ in LG: T[l]["k"] = [d["item_classes"].get(c, {}).get("name") or c for c in PE_EQ]
+    for b in E_: del b["k"]
+    # --- zones de la campagne et cartes
+    Z = []
+    for k, w in en["world_areas"].items():
+        g = re.match(r"G([1-6])_(\d.*|town)$", k); mp = w["act"] == 10 and k.startswith("Map") and "map" in w["tags"] and not re.search(r"Hideout|_NoBoss|Claimable|Intro", k)
+        if not (g or mp) or mal(w["name"]): continue
+        if any(z["n_"] == w["name"] and z["a"] == (int(g[1]) if g else 0) for z in Z): continue
+        Z.append({"id": k, "a": int(g[1]) if g else 0, "l": w["area_level"], "w": 1 if w["has_waypoint"] else 0, "t": 1 if w["is_town"] else 0, "b": len(w["bosses"]), "c": [c for c in w["connections"] if c != k], "n_": w["name"]})
+        for l, d, _ in LG: T[l].setdefault("z", {})[k] = d["world_areas"][k]["name"]
+    zs = {z["id"] for z in Z}
+    for z in Z: del z["n_"]; z["c"] = [c for c in z["c"] if c in zs]
+    # --- lexique : seulement les mots cités
+    for l, d, _ in LG: T[l]["w"] = {k: [w["term"], w["definition"]] for k, w in d["keywords"].items() if w["term"] and w["definition"] and not mal(w["term"]) and "DNT" not in w["definition"]}
+    # --- arbre des talents : clés à part
+    P = TR["passives"]; PF = TF["passives"]; ids = {a["id"]: n for n, a in enumerate(asc)}; X, tn = {}, {"fr": [], "en": []}; ix = {}; rate = 0; ico = []
+    vois = {}
+    for g in TR["groups"]:
+        for y in g["passives"]:
+            for c in y["connections"]: vois.setdefault(y["hash"], set()).add(c); vois.setdefault(c, set()).add(y["hash"])
+    rac = [r for r in TR["roots"]]; rel = set(rac); q = list(rac)
+    while q:
+        for c in vois.get(q.pop(), ()):
+            if c not in rel and not P[str(c)].get("ascendancy"): rel.add(c); q.append(c)
+    nd, li, bonus = [], [], []
+    def txt(h, l):
+        p = (PF if l == "fr" else P)[str(h)]; t, m = pe_stats(p["stats"], IT[l], "French" if l == "fr" else "English")
+        if p.get("granted_skill"):
+            g = (fr if l == "fr" else en)["skill_gems"].get(p["granted_skill"])
+            if g and not mal(g["base_item"]["display_name"]):
+                q = (fr if l == "fr" else en)["skills"].get((g["grants_skills"] or [""])[0]) or {}; t = [("Donne l’aptitude : " if l == "fr" else "Grants Skill: ") + g["base_item"]["display_name"]] + ([q["active_skill"]["description"]] if (q.get("active_skill") or {}).get("description") else []) + t
+        for a, b in (("skill_points", ("+{} point(s) de talent", "+{} Passive Skill Point(s)")), ("weapon_set_points", ("+{} points d’ensemble d’armes", "+{} Weapon Set Passive Points"))):
+            if p.get(a): t.append((b[0] if l == "fr" else b[1]).format(p[a]))
+        return [p["name"], "\n".join(t)], m
+    import math
+    for n, g in enumerate(TR["groups"]):
+        for y in g["passives"]:
+            h = y["hash"]; p = P[str(h)]; a = p.get("ascendancy")
+            if a and a not in ids or not a and h not in rel or "DNT" in p["name"]:
+                if not a and p["name"] and not p["is_jewel_socket"] and not mal(p["name"]) and p["id"].startswith("QuestFlag"): bonus.append(h)
+                continue
+            an = 2 * math.pi * y["position_clockwise"] / TR["skills_per_orbit"][y["radius"]]; r = TR["orbit_radii"][y["radius"]]
+            ty = 9 if p["is_ascendancy_starting_node"] or h in rac else 4 if p["is_icon_only"] else 3 if p["is_keystone"] else 2 if p["is_notable"] else 5 if p["is_jewel_socket"] else 1
+            i_ = art(p.get("icon")).replace("2DArt/SkillIcons/", "")
+            if i_ not in ico: ico.append(i_)
+            tx, m = txt(h, "fr"); te, m2 = txt(h, "en"); rate += m2
+            if ty != 4 and (tx, te) not in [None]:
+                c = json.dumps([tx, te]);
+                if c not in ix: ix[c] = len(tn["fr"]); tn["fr"].append(tx); tn["en"].append(te)
+            fl = (1 if p["is_multiple_choice"] else 0) + (2 if p["is_multiple_choice_option"] else 0) + (4 if p["is_free"] else 0)
+            nd.append([h, round(g["x"] + r * math.sin(an)), round(g["y"] - r * math.cos(an)), ty, ico.index(i_), ix[c] if ty != 4 else -1, ids[a] if a else -1, fl]); X[h] = (n, y["radius"], round(g["x"]), round(g["y"]))
+    for g in TR["groups"]:
+        for y in g["passives"]:
+            for c, s in zip(y["connections"], y["splines"]):
+                a, b = y["hash"], c
+                if a not in X or b not in X: continue
+                m = X[a][:2] == X[b][:2] and s == 0; li.append([a, b, 0 if s in (0, 2147483647) else s, *([X[a][2], X[a][3]] if m and X[a][1] else [])])
+    B2 = []
+    for h in bonus:
+        a, b = txt(h, "fr")[0], txt(h, "en")[0]
+        if b[1]: B2.append([a, b])
+    # racine de chaque classe : la racine reliée au départ de ses ascendances
+    ro = {}
+    for a in asc:
+        st = next(h for h in X if P[str(h)].get("ascendancy") == a["id"] and P[str(h)]["is_ascendancy_starting_node"]); a["n"] = st; ro.setdefault(a["c"], next(c for c in vois[st] if c in rac))
+    for c in cl: c["r"] = ro[c["k"]]
+    # --- objets uniques : noms, images ; les effets viennent avec les prix
+    U = []
+    for k, x in en["uniques"].items():
+        if x["is_alternate_art"] or mal(x["name"]) or any(u["id"] == x["id"] for u in U): continue
+        U.append({"id": x["id"], "c": x["item_class"], "ic": art(x["visual_identity"]["dds_file"]), "f": fr["uniques"].get(k, x)["name"]})
+    vu = {u["id"]: u for u in ancien("pe").get("u") or [] if "x" in u}  # images absentes de la source : vérifiées une seule fois
+    def tst(u):
+        o = vu.get(u["id"])
+        if o and o["x"] in ("", u["ic"]) and (o["ic"] == u["ic"] or o.get("s") == u["ic"]): u["ic"], u["x"], u["s"] = o["ic"], o["x"], o.get("s", u["ic"]); return
+        u["s"] = u["ic"]
+        try: urllib.request.urlopen(urllib.request.Request(PE + "Art/" + urllib.parse.quote(u["ic"]) + ".webp", method="HEAD"), timeout=20).close(); u["x"] = u["ic"]
+        except urllib.error.HTTPError as e:
+            if e.code == 404: u["ic"] = u["x"] = ""
+        except Exception: pass
+    with ThreadPoolExecutor(6) as ex: list(ex.map(tst, U))
+    for u in U:
+        if u["ic"] == u["s"]: del u["s"]
+    assert len(G) > 250 and len(S_) > 400 and len(E_) > 700 and len(nd) > 4500 and len(asc) >= 20 and len(R_) > 200 and rate < 60, f"incomplet {len(G)} {len(S_)} {len(E_)} {len(nd)} {len(asc)} {len(R_)} {rate}"
+    W = lambda n, o: json.dump(o, open(os.path.join(C, f"jeux_{n}.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    M = {l: {"m": T[l].pop("m"), "b": T[l].pop("b")} for l in ("fr", "en")}
+    Q_, sz = {}, [1176, 1606]  # planche officielle des icônes de l'arbre : place de chaque icône
+    try:
+        sk = js(GGG + "skills.json"); sz = [sk["meta"]["size"]["w"], sk["meta"]["size"]["h"]]
+        for k, v in sk["frames"].items():
+            f = v["frame"]; k = re.sub(r"\.\w+$", "", k.split("SkillIcons/")[-1]).lower()
+            if k not in Q_ or f["w"] > Q_[k][2]: Q_[k] = [f["x"], f["y"], f["w"], f["h"]]
+    except Exception as e: print("  poe2 icônes :", repr(e)[:120])
+    fr_ = [Q_.get(i.lower(), 0) for i in ico]
+    W("peen", T["en"]); W("pet", {"n": nd, "l": li, "i": fr_, "sz": sz, "or": TR["orbit_radii"], "T": tn["fr"]}); W("peten", tn["en"]); W("pem", {"e": E_, "af": AF, "m": mods, "T": M["fr"]}); W("pemen", M["en"])
+    ver = ""
+    try: ver = re.search(r"(\d+(?:\.\d+)+)", js("https://api.github.com/repos/repoe-fork/poe2/commits?per_page=1")[0]["commit"]["message"])[1]
+    except Exception: pass
+    return {"v": ver, "c": cl, "a": asc, "g": G, "s": S_, "r": R_, "z": Z, "q": B2, "u": U, "ar": pe_art(asc), "eq": PE_EQ, "tx": rate, "T": T["fr"]}
+
+PE_X = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks"]
+PE_S = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets"]
+def pe_tr(I_en, I_fr):
+    """modèles anglais -> français pour traduire les effets des objets uniques"""
+    n = r"\(?[+-]?\d[\d.,]*(?:-+\d[\d.,]*\)?)?"; D = {}
+    for e in {id(x): x for x in I_en.values()}.values():
+        f = I_fr.get(e["ids"][0])
+        if not f or len(f.get("French") or []) != len(e.get("English") or []): continue
+        for a, b in zip(e["English"], f["French"]):
+            A = re.sub(r"\{(\d+)(?::[^}]*)?\}", r"{\1}", a["string"]); k = re.sub(r"\{\d+\}|\d[\d.,]*", "#", re.sub(r"[+]", "", A)); D.setdefault(k, (re.findall(r"\{\d+\}|\d[\d.,]*", A), re.sub(r"\{(\d+)(?::[^}]*)?\}", r"{\1}", b["string"])))
+    def tr(s):
+        V = re.findall(r"\([+-]?\d[\d.,]*-+\d[\d.,]*\)|\d[\d.,]*", s); k = re.sub(r"\([+-]?\d[\d.,]*-+\d[\d.,]*\)|\d[\d.,]*", "#", s.replace("+", "")); r = D.get(k)
+        if not r or len(r[0]) != len(V): return None
+        t = r[1]
+        for a, v in zip(r[0], V):
+            if a.startswith("{"): t = t.replace(a, ("+" if "+" + v in s and "+" + a not in t else "") + v)
+        return None if re.search(r"\{\d+\}", t) else t
+    return tr
+
+def poe2_prix():
+    A = "https://poe.ninja/poe2/api/economy/"; H = {"User-Agent": "esc-fan-site (hourly cache)"}
+    def g(u):
+        for i in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=40) as r: return json.loads(r.read())
+            except Exception:
+                if i == 2: raise
+                time.sleep(3)
+    lg = g(A + "leagues")[0]; L = urllib.parse.quote(lg["id"]); X, U, co = [], {}, None
+    bf, be = pe_ch("fr", "base_items"), pe_ch("en", "base_items"); nf = {b["name"]: (bf[k]["name"], b["visual_identity"]["dds_file"]) for k, b in be.items() if k in bf}; de = {}
+    for k, b in be.items():
+        if (b["properties"].get("description")) and k in bf: de.setdefault(b["name"], [bf[k]["properties"].get("description") or "", b["properties"]["description"]])
+    Ie, If = {}, {}
+    for l, I in (("en", Ie), ("fr", If)):
+        for x in pe_ch(l, "stat_translations/stat_descriptions"):
+            for i in x["ids"]: I[i] = x
+    tr = pe_tr(Ie, If); art = lambda p: re.sub(r"^Art/|\.dds$", "", p or ""); tot = tra = 0
+    for n, t in enumerate(PE_X):
+        d = g(f"{A}exchange/current/overview?league={L}&type={t}"); time.sleep(.6); co = co or d["core"]; I = {i["id"]: i for i in d["items"]}
+        for y in d["lines"]:
+            i = I.get(y["id"])
+            if not i or not y.get("primaryValue"): continue
+            f, ic = nf.get(i["name"], ("", "")); s = y.get("sparkline") or {}
+            X.append([n, y["id"], i["name"], f, art(ic), y["primaryValue"], round(y.get("volumePrimaryValue") or 0, 1), s.get("totalChange") or 0, s.get("data") or [], *([de[i["name"]]] if i["name"] in de else [])])
+    import difflib
+    connus = {x["id"] for x in pe_ch("en", "uniques").values()}; SD = [(n, g(f"{A}stash/current/item/overview?league={L}&type={t}"), time.sleep(.6))[:2] for n, t in enumerate(PE_S)]
+    vus = {y["name"] for _, d in SD for y in d["lines"]}; alias = {}
+    for x in vus - connus:  # orthographe différente entre les deux sources
+        m = difflib.get_close_matches(x, sorted(connus - vus), 1, .86)
+        if m: alias[x] = m[0]
+    for n, d in SD:
+        for y in d["lines"]:
+            if not y.get("primaryValue") or y.get("corrupted"): continue
+            s = y.get("sparkLine") or {}; m = [re.sub(r"\r", "", z["text"]) for z in y.get("explicitModifiers") or []]; im = [z["text"] for z in y.get("implicitModifiers") or []]
+            o = [y.get("baseType") or "", (nf.get(y.get("baseType")) or ("",))[0], y["primaryValue"], y.get("listingCount") or 0, s.get("totalChange") or 0, s.get("data") or [], y.get("levelRequired") or 0]
+            e = U.setdefault(alias.get(y["name"], y["name"]), {"t": n, "v": []}); e["v"].append(o)
+            if y["name"] in alias: e["en"] = y["name"]
+            elif y["name"] not in connus: e["ic"] = y.get("icon") or ""; e["c"] = y.get("category") or ""
+            if m and ("m" not in e or o[3] > e["_"]):
+                e["_"] = o[3]; e["m"] = [im, m]; e["f"] = [[tr(z) or z for z in im], [tr(z) or z for z in m]]; e["n"] = sum(1 for z in m if not tr(z))
+    for e in U.values():
+        tot += len(e.get("m", [[], []])[1]); tra += e.pop("n", 0); e.pop("_", 0); e["v"].sort(key=lambda o: -o[3])
+    assert len(X) > 300 and len(U) > 150 and co["rates"].get("exalted"), f"prix incomplets {len(X)} {len(U)}"
+    print(f"  poe2 : {len(X)} monnaies, {len(U)} uniques, {tra}/{tot} effets non traduits")
+    return {"lg": lg["name"], "p": co["primary"], "ra": co["rates"], "x": X, "u": U, "k": PE_X, "ks": PE_S}
+
+SRC = {"pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1027,6 +1362,7 @@ def main(force=(), seuls=()):
         if (k == "dd" and not os.path.exists(os.path.join(C, "jeux_dden.json"))) or (k == "mh" and not os.path.exists(os.path.join(C, "jeux_mhen.json"))): vieux = True
         if k == "rb" and "ev" not in ancien("rb"): vieux = True
         if k == "ar" and not any("rc" in i for i in ancien("ar").get("items") or []): vieux = True
+        if k == "pe" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("peen", "pet", "peten", "pem", "pemen")): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
