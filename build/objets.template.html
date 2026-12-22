@@ -5347,7 +5347,7 @@ function fnCos(){ if(FNCOS) return FNCOS; if(RR_WAIT("fncos")) return new Map();
 var FNSHOP=FN&&FN.shop||null, FNLIVE=0;
 function trimShopLive(d){ const val=(o,k="value")=>(o||{})[k];
   const ti=it=>({id:it.id,n:it.name||"",d:it.description||"",t:val(it.type),tl:val(it.type,"displayValue"),r:val(it.rarity),rl:val(it.rarity,"displayValue"),s:val(it.set),sr:(it.series||{}).value,img:(it.images||{}).icon||(it.images||{}).smallIcon,ch:(it.introduction||{}).chapter,se:(it.introduction||{}).season,a:(it.added||"").slice(0,10)});
-  return {date:d.date,vb:d.vbuckIcon,entries:(d.entries||[]).filter(e=>(e.brItems||[]).length||(e.cars||[]).length||(e.tracks||[]).length).map(e=>{ const lay=e.layout||{}, b=e.bundle||{}; const RI=(e.newDisplayAsset||{}).renderImages||[]; const rm=RI.find(m=>m.productTag==="Product.BR"&&m.image)||RI.find(m=>m.image); const rimg=rm?rm.image:null;
+  return {date:d.date,vb:(FNSHOP&&FNSHOP.vb)||d.vbuckIcon,entries:(d.entries||[]).filter(e=>(e.brItems||[]).length||(e.cars||[]).length||(e.tracks||[]).length).map(e=>{ const lay=e.layout||{}, b=e.bundle||{}; const RI=(e.newDisplayAsset||{}).renderImages||[]; const rm=RI.find(m=>m.productTag==="Product.BR"&&m.image)||RI.find(m=>m.image); const rv=rm&&(window.RR_VG||{})[(rm.image.split("newdisplayassets/")[1]||"").replace(/\.\w+$/,"")], rimg=rv?"media/"+rv+".webp":rm?rm.image:null;
     const o={o:e.offerId,p:e.finalPrice,rp:e.regularPrice,in:e.inDate,out:e.outDate,sec:lay.name||"",si:lay.index??99,bn:b.name,bimg:b.image,img:rimg,items:(e.brItems||[]).map(ti)};
     if((e.cars||[]).length) o.cars=e.cars.map(c=>({id:c.id,n:c.name,img:(c.images||{}).large||(c.images||{}).small,r:val(c.rarity),tl:val(c.type,"displayValue")}));
     if((e.tracks||[]).length) o.tracks=e.tracks.map(t=>({id:t.id,n:t.title,ar:t.artist,img:t.albumArt}));
@@ -5464,7 +5464,7 @@ function fnHome(app){
   ${wishIn.length?`<div class="fn-alert">💖 <b>${wishIn.length} objet${wishIn.length>1?"s":""} de ta liste ${wishIn.length>1?"sont":"est"} en boutique aujourd’hui</b> : ${wishIn.slice(0,4).map(id=>esc((all.find(i=>i.id===id)||{}).n||id)).join(", ")}${wishIn.length>4?"…":""} <button class="act" data-t="fnwish">Voir</button></div>`:""}
   <div class="bento fn-bento">
     ${tile("fnshop","Boutique du jour",E.length,"offres",`Nouvelle boutique dans ${cdTxt(nextReset()-Date.now())}. ${deals.length} offres en promo.`,feat[2]?outfitOf(feat[2]).img:(heroI&&heroI.img),"#3d9bff",1)}
-    ${tile("fnmap","Carte des coffres",(ch.chests||[]).length,"coffres",`Plus ${(ch.ammo||[]).length} caisses de munitions, ${(ch.vaults||[]).length} chambres fortes. Trace ta route.`,FN.map&&FN.map.img&&FN.map.img.blank,"#f5c542",1,"fn-maptile")}
+    ${tile("fnmap","Carte des coffres",(ch.chests||[]).length,"coffres",`Plus ${(ch.ammo||[]).length} caisses de munitions, ${(ch.vaults||[]).length} chambres fortes. Trace ta route.`,FN.map&&FN.map.img&&(FN.map.img.mini||FN.map.img.blank),"#f5c542",1,"fn-maptile")}
     ${tile("fnwish","Liste de souhaits",FNWISH.size,FNWISH.size>1?"suivis":"suivi",wishIn.length?`${wishIn.length} en boutique aujourd’hui !`:vb?`Budget : ${vbF(vb)} V-bucks`:"Clique sur ♡ pour suivre un objet",wishImg,"#ff4f8b",0)}
     ${tile("fnlocker","Mon casier",FNOWN.size,"cochés",`Sur ${C.size.toLocaleString("fr-FR")} cosmétiques`,ownImg,"#b35cff",0)}
     ${tile("fnnew","Nouveautés",nw.length,"ajouts","Arrivés avec la dernière mise à jour",newImg,"#2ad4c7",0)}

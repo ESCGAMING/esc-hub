@@ -38,6 +38,7 @@ jobs:
             build/cache/servers.json
             build/cache/fortnite.json
             build/cache/fnimg
+            build/cache/vig
             build/cache/jeux_*.json
           key: donnees-${{ github.run_id }}
           restore-keys: donnees-
@@ -64,6 +65,10 @@ jobs:
           pip install -q pillow
           python minecraft.py || echo "::warning::Minecraft non récupéré, ancienne copie gardée"
 
+      - name: Vignettes légères des images trop lourdes
+        working-directory: build
+        run: python vignettes.py || echo "::warning::vignettes non faites, images d'origine gardées"
+
       - name: Construire le site
         working-directory: build
         run: python build.py --web ../_site
@@ -75,6 +80,7 @@ jobs:
             build/cache/servers.json
             build/cache/fortnite.json
             build/cache/fnimg
+            build/cache/vig
             build/cache/jeux_*.json
           key: donnees-${{ github.run_id }}
 

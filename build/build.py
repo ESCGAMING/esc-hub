@@ -163,7 +163,9 @@ if _cos:
 bl = "".join(f'<script type="application/json" id="d_{k}">{_dump(v)}</script>\n' for k, v in [*_lz.items(), *([("fncos", _cos)] if _cos else [])])
 # En ligne, ces blocs sont des fichiers data/<jeu>.json demandés à la première visite du jeu (RR_LOAD) ; un jeu pas encore reçu vaut undefined.
 js = "window.RR_DATA=" + _dump(_base) + """;window.RR_EXT=__EXT__;window.RR_TX={};window.RR_WAIT=function(k){return !!(RR_EXT[k]&&RR_TX[k]===undefined)};
-window.RR_LOAD=function(L,low){return Promise.all(L.filter(RR_WAIT).map(function(k){var P=RR_LOAD.p=RR_LOAD.p||{};return P[k]||(P[k]=fetch(RR_EXT[k],low?{priority:"low"}:{}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(t){RR_TX[k]=t;delete P[k]},function(e){delete P[k];throw e}))}))};
+window.RR_GET=function(k,low){var one=function(o){return fetch(RR_EXT[k],o).then(tx)},tx=function(r){if(!r.ok)throw r.status;return r.text()},pre=(window.RR_PRE||{})[k];if(pre)delete RR_PRE[k];
+return new Promise(function(y,n){var f=0,m=1,T=setInterval(function(){if(Date.now()-d<12000||!document.querySelector(".rr-ld"))return;clearInterval(T);m=2;one({cache:"reload"}).then(y,bad)},1000),d=Date.now(),bad=function(e){if(++f>=m){clearInterval(T);n(e)}};(pre?pre.then(tx):one(low?{priority:"low"}:{})).then(function(t){clearInterval(T);y(t)},bad)})};
+window.RR_LOAD=function(L,low){return Promise.all(L.filter(RR_WAIT).map(function(k){var P=RR_LOAD.p=RR_LOAD.p||{};return P[k]||(P[k]=RR_GET(k,low).then(function(t){RR_TX[k]=t;delete P[k]},function(e){delete P[k];throw e}))}))};
 (function(D){function z(o,k,id,x){var v,ok=0;Object.defineProperty(o,k,{enumerable:true,configurable:true,get:function(){if(!ok){if(RR_WAIT(x))return undefined;var e=document.getElementById(id);v=RR_TX[x]!==undefined?JSON.parse(RR_TX[x]):e?JSON.parse(e.textContent):null;if(e)e.remove();if(RR_TX[x])RR_TX[x]="";ok=1}return v},set:function(x){v=x;ok=1}})}
 """ + json.dumps(list(_lz)) + """.forEach(function(k){z(D,k,"d_"+k,k)});if(D.fn&&(RR_EXT.fncos||document.getElementById("d_fncos")))z(D.fn,"cos","d_fncos","fncos")})(window.RR_DATA);"""
 _ext, _gic = {}, {}
@@ -175,10 +177,36 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
         name = "media/" + hashlib.sha1(raw_).hexdigest()[:16] + "." + {"jpeg": "jpg"}.get(m.group(1), m.group(1))
         open(os.path.join(WEB, name), "wb").write(raw_)
         return name
+    # images trop lourdes à la source : version réduite faite par vignettes.py
+    _vt, _vu = {}, set()
+    try:
+        sys.path.insert(0, B)
+        import vignettes
+        _vt = vignettes.table()
+    except Exception as e: print("::warning::vignettes :", repr(e))
+    def _vig(t):
+        def g(m):
+            f = _vt.get(m[0])
+            if not f: return m[0]
+            if f not in _vu: shutil.copyfile(os.path.join(B, "cache", "vig", f), os.path.join(WEB, "media", f)); _vu.add(f)
+            return "media/" + f
+        t = vignettes.IMG.sub(g, t) if _vt else t
+        return re.sub(r'(https://community\.[^"\s/]+/economy/image/[A-Za-z0-9_-]+)(?=")', r"\1/300fx300f", t)
+    js = _vig(js)
+    try:
+        _cm = {}
+        for _n in ("carte", "carte_mini"):
+            _b = open(os.path.join(B, "cache", "vig", _n + ".webp"), "rb").read(); _cm[_n] = "media/" + hashlib.sha1(_b).hexdigest()[:16] + ".webp"; open(os.path.join(WEB, _cm[_n]), "wb").write(_b)
+        js = js.replace('"blank":"https://fortnite-api.com/images/map.png"', f'"blank":"{_cm["carte"]}","mini":"{_cm["carte_mini"]}"', 1)
+    except OSError: pass
+    # la boutique Fortnite est relue en direct par le navigateur : il lui faut la correspondance
+    _vg = {}
+    for _u, _f in _vt.items():
+        if "newdisplayassets/" in _u and _f in _vu: _vg[_u.split("newdisplayassets/")[1].rsplit(".", 1)[0]] = _f[:-5]
     js = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{2000,})", _media, js)
     os.makedirs(os.path.join(WEB, "data"), exist_ok=True)
     for _k, _t in re.findall(r'<script type="application/json" id="d_(\w+)">(.*?)</script>', bl, re.S):
-        _t = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{900,})", _media, _t).replace("<\\/", "</").encode("utf-8")
+        _t = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{900,})", _media, _vig(_t)).replace("<\\/", "</").encode("utf-8")
         open(os.path.join(WEB, "data", _k + ".json"), "wb").write(_t)
         # nom fixe : une page gardée 10 minutes par un navigateur trouve toujours le fichier
         _ext[_k] = f"data/{_k}.json?v={hashlib.sha1(_t).hexdigest()[:10]}"
@@ -214,7 +242,7 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
     _ic("cod", _cod)
     import urllib.parse
     _ic("hd", lambda d: "data:image/svg+xml," + urllib.parse.quote(_by(d["s"], lambda c: c["n"] == "Eagle 500kg Bomb", "i").replace("<svg ", '<svg style="background:#151a24" ', 1), safe=""))
-js = js.replace("__EXT__", json.dumps(_ext) + ";window.RR_GIC=" + json.dumps(_gic), 1)
+js = js.replace("__EXT__", json.dumps(_ext) + ";window.RR_GIC=" + json.dumps(_gic) + ";window.RR_VG=" + json.dumps(_vg if WEB else {}), 1)
 t = open(os.path.join(B, "objets.template.html"), encoding="utf-8").read()
 import datetime
 t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"))
@@ -226,6 +254,11 @@ if WEB:
 <link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">
 <meta property="og:title" content="ESC · Guides et outils de jeux"><meta property="og:description" content="{ds}"><meta property="og:image" content="{U}partage.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">"""
+    # lien direct vers un jeu : ses données partent dès le début de la page, sans attendre la lecture du code
+    head += """<script>(function(){var X=__EXT2__,x=location.hash.slice(1),g=x.slice(0,2),e=0;try{e=localStorage.getItem("esc_lang")==="en"}catch(_){}
+if(!/^(fn|[a-z][a-z0-9]_)/.test(x))return;var K={c2:["cs"],vl:["va"],mw:["cod"],wz:["cod"],fn:["fncos"],ar:["ar","are"]}[g]||[g];if(e&&X[g+"en"])K.push(g+"en");
+var H={gi:"gi.yatta.moe",sr:"sr.yatta.moe",fn:"fortnite-api.com",wa:"cdn.warframestat.us",lo:"ddragon.leagueoflegends.com",vl:"media.valorant-api.com",bs:"cdn.brawlify.com",pk:"cdn.jsdelivr.net"}[g];if(H){var l=document.createElement("link");l.rel="preconnect";l.href="https://"+H;document.head.appendChild(l)}
+window.RR_PRE={};K.forEach(function(k){if(X[k]){(RR_PRE[k]=fetch(X[k])).catch(function(){})}})})()</script>""".replace("__EXT2__", json.dumps(_ext, separators=(",", ":")))
     t = t.replace("<!--WEBHEAD-->", head)
     t = t.replace("</body>\n</html>", '<script>addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="IMG"&&!i._re&&/^(img|media)[/]/.test(i.getAttribute("src")||"")){i._re=1;setTimeout(function(){i.src=i.getAttribute("src")+"?r=1"},1500)}},true);if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>\n</body>\n</html>')
     assert "sw.js" in t
