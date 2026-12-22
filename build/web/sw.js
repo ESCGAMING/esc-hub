@@ -10,7 +10,7 @@ self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== location.origin || !u.href.startsWith(self.registration.scope)) return;
   if (r.mode === "navigate") {
-    if (!/\/(index\.html)?$/.test(u.pathname)) return;
+    if (u.pathname.replace(/index\.html$/, "") !== new URL(self.registration.scope).pathname) return; // les pages légères passent sans cache
     e.respondWith((async () => {
       const c = await caches.open(C);
       try { const a = await fetch(r); if (a.ok) e.waitUntil(c.put("./", a.clone())); return a; }

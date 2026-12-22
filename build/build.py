@@ -171,11 +171,19 @@ if WEB:
     t = t.replace("<!--WEBHEAD-->", head)
     t = t.replace("</body>\n</html>", '<script>addEventListener("error",function(e){var i=e.target;if(i&&i.tagName==="IMG"&&!i._re&&/^(img|media)[/]/.test(i.getAttribute("src")||"")){i._re=1;setTimeout(function(){i.src=i.getAttribute("src")+"?r=1"},1500)}},true);if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script>\n</body>\n</html>')
     assert "sw.js" in t
+    try:
+        sys.path.insert(0, B)
+        import pages
+        PG = pages.generer(d, WEB)
+    except Exception as e:  # une page légère ratée ne doit jamais bloquer le site
+        print("::warning::pages légères :", repr(e)); PG = []
+    t = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + "<noscript><nav>" + "".join(f'<a href="{c}/">{n}</a> ' for c, n in PG) + "</nav></noscript>", t, count=1)
+    t = t.replace("Site de fans non officiel, ROB RUN © Kefir.", "Site de fans non officiel, ROB RUN © Kefir. Pages à partager : " + " · ".join(f'<a class="lnk" href="{c}/">{n.split(" : ")[0] + " (" + c.split("/")[1].replace("-", " ") + ")"}</a>' for c, n in PG) + ".", 1) if PG else t
     open(os.path.join(WEB, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', "<script>" + js + "</script>"))
     for f in os.listdir(os.path.join(B, "web")):
         shutil.copyfile(os.path.join(B, "web", f), os.path.join(WEB, f))
     open(os.path.join(WEB, "robots.txt"), "w").write("User-agent: *\nAllow: /\nSitemap: " + U + "sitemap.xml\n")
-    open(os.path.join(WEB, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + U + "</loc><lastmod>" + datetime.date.today().isoformat() + "</lastmod></url></urlset>\n")
+    open(os.path.join(WEB, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + U + "</loc><lastmod>" + datetime.date.today().isoformat() + "</lastmod></url>" + "".join(f"<url><loc>{U}{c}/</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>" for c, _ in PG) + "</urlset>\n")
     print(f"version web : index.html {os.path.getsize(os.path.join(WEB, 'index.html'))//1024} KB, {len(imgs)} objets, {len(os.listdir(os.path.join(WEB, 'media')))} médias")
     sys.exit(0)
 t = t.replace("<!--WEBHEAD-->\n", "")

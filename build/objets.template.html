@@ -2057,6 +2057,28 @@ iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.g
 .tr-c details{font-size:13px}.tr-c summary{cursor:pointer;font-weight:700}
 .tr-c details p{margin:6px 0 0}
 @media(max-width:520px){.tr-x{grid-template-columns:1fr}.tr-ar{transform:rotate(90deg);line-height:1;width:26px;justify-self:center}.tr-o img{height:70px}}
+
+/* armes et achats CS2 */
+.cw-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);margin:0 0 14px}
+.cw-bar>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cw-bar label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.cw-bar input[type=range]{width:170px;accent-color:var(--accent)}
+.cw .vw-h small{display:block;color:var(--muted);font-weight:600;font-size:11.5px}
+.cw-k{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.cw-k div{padding:6px 2px;border-radius:9px;background:var(--panel2);text-align:center;display:grid}
+.cw-k small{font-size:10.5px;color:var(--muted);font-weight:700}.cw-k b{font-size:17px;font-variant-numeric:tabular-nums}.cw-k .one{box-shadow:inset 0 0 0 1.5px #2fbf71}.cw-k i{font-style:normal;font-size:10.5px;color:var(--muted)}
+.cb-l{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}@media (max-width:900px){.cb-l{grid-template-columns:minmax(0,1fr)}}
+.cb-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:14px}
+.cb-i{display:grid;gap:3px;justify-items:center;padding:9px 6px;border-radius:13px;background:var(--panel);border:1px solid var(--line);color:var(--text);cursor:pointer;font:inherit;text-align:center;min-width:0}
+.cb-i img{height:40px;width:100%;object-fit:contain}.cb-i .ic{font-size:26px;height:40px;display:grid;place-items:center}.cb-i b{font-size:12px;line-height:1.15}.cb-i span{font-size:12px;font-weight:800;color:var(--accent)}
+.cb-i.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:rgba(var(--arv),.12)}.cb-i:disabled{opacity:.38;cursor:not-allowed}
+.cb-s{position:sticky;top:84px;display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}@media (max-width:900px){.cb-s{position:static}}
+.cb-s h2{margin:0;font-size:17px}.cb-m{font-size:32px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}.cb-m.neg{color:#ff4655}
+.cb-r{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}.cb-r b{font-variant-numeric:tabular-nums;white-space:nowrap}.cb-s label{display:grid;gap:4px;font-size:13px;font-weight:700}.cb-s select,.cb-s input[type=number]{width:100%}
+.cb-v{padding:10px 12px;border-radius:12px;background:var(--panel2);font-size:13.5px}.cb-v.ok{box-shadow:inset 3px 0 0 #2fbf71}.cb-v.no{box-shadow:inset 3px 0 0 #ff9a3c}
+.cb-out{display:grid;gap:5px}
+.cb-s select,.cw-bar input[type=number]{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-weight:700}.cb-s select option{background:var(--panel2);color:var(--text)}
+.cw .fw-s{grid-template-columns:repeat(5,minmax(0,1fr))}.cw .fw-s dd{font-size:12px}.cw .fw-s dt{font-size:10px}
+@media (min-width:901px){.cb-s{max-height:calc(100vh - 100px);overflow:auto}}
+.cb-mini{display:none}@media (max-width:900px){.cb-mini{display:flex;justify-content:space-between;align-items:center;position:sticky;top:112px;z-index:5;padding:9px 14px;margin-bottom:10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:13px}.cb-mini b{font-size:17px}}
 </style>
 </head>
 <body>
@@ -2136,7 +2158,7 @@ let state = { tab:"home", q:"", group:"", rarity:new Set(), type:"", sort:"value
 const valAt = i => (state.lvl>1 && i.valueLevels[state.lvl-1]!=null) ? i.valueLevels[state.lvl-1] : i.value;
 
 const TABS = [
-  ["home","Accueil"],["quiz","🎯 Défi du jour"],["all","Tous les objets"],["cargo","Cargaisons"],["keys","Clés"],["weapons","Armes"],["vehicles","Véhicules"],["valuables","Objets de valeur"],["map","🧭 Carte"],["spots","🗺️ Où voler"],["heist","🎯 Préparer un casse"],["live","🎮 Mode en jeu"],["collections","🧩 Collections"],["compare","⚖️ Comparer"],["gains","💰 Mes gains"],["news","🆕 Quoi de neuf"],["base","Base"],["shops","Magasins"],["lenny","Arbre de Lenny"],["troc","🔄 Trocs de Lenny"],["calc","Calculateur"],["infos","Infos"],["pack","🎒 Sac"],["rank","🏆 Classements"],["succes","🏅 Succès"],["potes","🤝 Entre potes"],["niveaux","📈 Niveaux"],["soiree","🌙 Soirée"],["equipe","👥 Équipe"],["bilan","🎬 Carrière"],["prix","📉 Historique des prix"],["serveurs","🖥️ Serveurs"],["fnhome","Fortnite"],["fnshop","Boutique"],["fnwish","Souhaits"],["fnlocker","Casier"],["fnnew","Nouveautés"],["fnmap","Carte"],["fndrop","Atterrissage"],["fnnews","Actus"],["c2_home","Counter-Strike 2"],["c2_skins","Skins CS2"],["c2_cases","Caisses CS2"],["c2_open","Ouverture de caisse"],["c2_maps","Maps CS2"],["c2_quiz","Quiz des callouts CS2"],["vl_home","Valorant"],["vl_maps","Maps Valorant"],["vl_pick","Quel agent choisir ?"],["vl_agents","Agents Valorant"],["vl_weapons","Armes Valorant"],["vl_quiz","Quiz des callouts Valorant"],["lo_home","League of Legends"],["lo_champs","Champions LoL"],["lo_items","Objets LoL"],["lo_random","Champion au hasard"],["bs_home","Brawl Stars"],["bs_brawlers","Brawlers"],["bs_modes","Modes et maps Brawl Stars"],["bs_random","Brawler au hasard"],["lo_strat","Stratégie LoL"],["mw_home","Modern Warfare 4"],["mw_meta","Armes méta MW4"],["mw_maps","Maps MW4"],["mw_strat","Stratégies MW4"],["wz_home","Warzone"],["wz_meta","Armes méta Warzone"],["wz_maps","Maps Warzone"],["wz_strat","Stratégies Warzone"],["fnloot","Armes et butin"],["fncmp","Comparer les armes"],["fnboss","Boss et PNJ"],["fnplaces","Lieux"],["fnsets","Ensembles"],["fntrack","Compteur de partie"],["conseil","🧠 Conseiller Lenny"]
+  ["home","Accueil"],["quiz","🎯 Défi du jour"],["all","Tous les objets"],["cargo","Cargaisons"],["keys","Clés"],["weapons","Armes"],["vehicles","Véhicules"],["valuables","Objets de valeur"],["map","🧭 Carte"],["spots","🗺️ Où voler"],["heist","🎯 Préparer un casse"],["live","🎮 Mode en jeu"],["collections","🧩 Collections"],["compare","⚖️ Comparer"],["gains","💰 Mes gains"],["news","🆕 Quoi de neuf"],["base","Base"],["shops","Magasins"],["lenny","Arbre de Lenny"],["troc","🔄 Trocs de Lenny"],["calc","Calculateur"],["infos","Infos"],["pack","🎒 Sac"],["rank","🏆 Classements"],["succes","🏅 Succès"],["potes","🤝 Entre potes"],["niveaux","📈 Niveaux"],["soiree","🌙 Soirée"],["equipe","👥 Équipe"],["bilan","🎬 Carrière"],["prix","📉 Historique des prix"],["serveurs","🖥️ Serveurs"],["fnhome","Fortnite"],["fnshop","Boutique"],["fnwish","Souhaits"],["fnlocker","Casier"],["fnnew","Nouveautés"],["fnmap","Carte"],["fndrop","Atterrissage"],["fnnews","Actus"],["c2_home","Counter-Strike 2"],["c2_skins","Skins CS2"],["c2_cases","Caisses CS2"],["c2_open","Ouverture de caisse"],["c2_maps","Maps CS2"],["c2_quiz","Quiz des callouts CS2"],["c2_weap","Armes CS2"],["c2_buy","Simulateur d’achat CS2"],["vl_home","Valorant"],["vl_maps","Maps Valorant"],["vl_pick","Quel agent choisir ?"],["vl_agents","Agents Valorant"],["vl_weapons","Armes Valorant"],["vl_quiz","Quiz des callouts Valorant"],["lo_home","League of Legends"],["lo_champs","Champions LoL"],["lo_items","Objets LoL"],["lo_random","Champion au hasard"],["bs_home","Brawl Stars"],["bs_brawlers","Brawlers"],["bs_modes","Modes et maps Brawl Stars"],["bs_random","Brawler au hasard"],["lo_strat","Stratégie LoL"],["mw_home","Modern Warfare 4"],["mw_meta","Armes méta MW4"],["mw_maps","Maps MW4"],["mw_strat","Stratégies MW4"],["wz_home","Warzone"],["wz_meta","Armes méta Warzone"],["wz_maps","Maps Warzone"],["wz_strat","Stratégies Warzone"],["fnloot","Armes et butin"],["fncmp","Comparer les armes"],["fnboss","Boss et PNJ"],["fnplaces","Lieux"],["fnsets","Ensembles"],["fntrack","Compteur de partie"],["conseil","🧠 Conseiller Lenny"]
 ];
 document.getElementById("tabs").innerHTML = TABS.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join("");
 function setTab(t){ state={...state,tab:t,favOnly:false,q:"",group:"",type:"",rarity:new Set(),spot:"",maxC:0,pmin:0,pmax:0,sort:t==="keys"?"name":"value",dir:t==="keys"?1:-1}; closeD(); history.replaceState(null,"","#"+t); render(); window.scrollTo(0,0); }
@@ -5652,7 +5674,8 @@ function gameTransition(k,mid){
 // ================= Autres jeux : CS2, Valorant, LoL, Brawl Stars =================
 const XGN={
  cs:[{k:"c2s",ic:"🔪",l:"Skins",t:[["c2_skins","🔪","Tous les skins","Raretés, usure, StatTrak"],["c2_cases","📦","Caisses","Ce qu’il y a dans chaque caisse"],["c2_open","🎰","Ouverture de caisse","Simulateur avec les vraies chances"]]},
-     {k:"c2m",ic:"🗺️",l:"Maps",t:[["c2_maps","🗺️","Guide des maps","Radar et noms de toutes les zones"],["c2_quiz","🧠","Quiz des callouts","Apprends les noms des zones"]]}],
+     {k:"c2m",ic:"🗺️",l:"Maps",t:[["c2_maps","🗺️","Guide des maps","Radar et noms de toutes les zones"],["c2_quiz","🧠","Quiz des callouts","Apprends les noms des zones"]]},
+     {k:"c2a",ic:"🔫",l:"Armes",t:[["c2_weap","🔫","Stats des armes","Prix, dégâts, balles pour tuer"],["c2_buy","💵","Simulateur d’achat","Ton équipement et ton argent au prochain round"]]}],
  va:[{k:"vlm",ic:"🗺️",l:"Maps",t:[["vl_maps","🗺️","Guide des maps","Callouts, agents et stats par map"],["vl_pick","🎯","Quel agent choisir ?","Selon la map et ton équipe"],["vl_quiz","🧠","Quiz des callouts","Apprends les noms des zones"]]},
      {k:"vla",ic:"🦸",l:"Agents",t:[["vl_agents","🦸","Agents","Compétences et meilleures maps"],["vl_weapons","🔫","Armes","Prix, dégâts, coups pour tuer"]]}],
  lo:[{k:"loc",ic:"🛡️",l:"Champions",t:[["lo_champs","🛡️","Champions","Sorts, stats et rôles"],["lo_random","🎲","Champion au hasard","Pour varier tes parties"]]},
@@ -5727,7 +5750,7 @@ function quizPage(app,key,title,maps,lead){
 function renderXG(app){
   const t=state.tab, g=gameOfTab(t);
   if(!D[XG_DK(g)]) return xgNoData(app,GAMES.find(x=>x.k===g).n);
-  const P={lo_strat:loStrat,mw_home:codHome,mw_meta:codMeta,mw_maps:codMaps,mw_strat:codStrat,wz_home:codHome,wz_meta:codMeta,wz_maps:codMaps,wz_strat:codStrat,c2_home:csHome,c2_skins:csSkins,c2_cases:csCases,c2_open:csOpen,c2_maps:csMaps,c2_quiz:csQuiz,vl_home:vaHome,vl_maps:vaMaps,vl_pick:vaPick,vl_agents:vaAgents,vl_weapons:vaWeapons,vl_quiz:vaQuiz,lo_home:loHome,lo_champs:loChamps,lo_items:loItems,lo_random:loRandom,bs_home:bsHome,bs_brawlers:bsBrawlers,bs_modes:bsModes,bs_random:bsRandom}[t];
+  const P={lo_strat:loStrat,mw_home:codHome,mw_meta:codMeta,mw_maps:codMaps,mw_strat:codStrat,wz_home:codHome,wz_meta:codMeta,wz_maps:codMaps,wz_strat:codStrat,c2_home:csHome,c2_skins:csSkins,c2_cases:csCases,c2_open:csOpen,c2_maps:csMaps,c2_quiz:csQuiz,c2_weap:csWeap,c2_buy:csBuy,vl_home:vaHome,vl_maps:vaMaps,vl_pick:vaPick,vl_agents:vaAgents,vl_weapons:vaWeapons,vl_quiz:vaQuiz,lo_home:loHome,lo_champs:loChamps,lo_items:loItems,lo_random:loRandom,bs_home:bsHome,bs_brawlers:bsBrawlers,bs_modes:bsModes,bs_random:bsRandom}[t];
   (P||(()=>setTab(GAMES.find(x=>x.k===g).home)))(app);
   app.querySelectorAll("[data-t]").forEach(e=>{ if(!e.onclick) e.onclick=()=>setTab(e.dataset.t); });
 }
@@ -5741,12 +5764,12 @@ const wearOf=f=>CS_WEAR.find(w=>f<w[0])[1];
 var CSF=Object.assign({q:"",cat:"",r:"",st:0,own:"all",n:120},{}), CSOWN=new Set(LS.get("rr_c2_own",[]));
 function csHome(app){ const d=D.cs, kn=d.skins.filter(s=>s.n.startsWith("★")), day=new Date().toISOString().slice(0,10); let h=0; for(const c of day) h=(h*31+c.charCodeAt(0))>>>0; const sk=kn[h%kn.length];
   const hist=LS.get("rr_c2_hist",[]);
-  app.innerHTML=xgHero({c1:"#ffb03a",c2:"#d96b00",k:"Counter-Strike 2",t:"Skins, caisses et maps",p:"Tout sur les skins et les maps de CS2, avec un simulateur d’ouverture de caisse qui utilise les vraies chances.",stats:[[d.skins.length.toLocaleString("fr-FR"),"skins"],[d.cases.length,"caisses"],[d.maps.length,"maps avec radar"],[hist.length,"caisses ouvertes"]],
+  app.innerHTML=xgHero({c1:"#ffb03a",c2:"#d96b00",k:"Counter-Strike 2",t:"Skins, armes et maps",p:"Tout sur les skins, les armes et les maps de CS2, avec un simulateur d’ouverture de caisse qui utilise les vraies chances.",stats:[[d.skins.length.toLocaleString("fr-FR"),"skins"],[d.cases.length,"caisses"],[d.maps.length,"maps avec radar"],[hist.length,"caisses ouvertes"]],
     btns:`<button class="act" data-t="c2_open">🎰 Ouvrir une caisse</button><button class="act ghost" data-t="c2_maps">🗺️ Guide des maps</button><button class="act ghost" data-t="c2_quiz">🧠 Quiz</button>`,img:sk&&sk.img})
-  +xgTiles([["c2_skins","Tous les skins",d.skins.length,"skins","Raretés, usure, StatTrak, ta collection",(d.skins.find(s=>/AWP \| Dragon Lore/.test(s.n))||{}).img,"#ffb03a",1],["c2_open","Ouverture de caisse",d.cases.length,"caisses","Les vraies chances, l’animation, ton historique",(d.cases[0]||{}).img,"#eb4b4b",1],["c2_maps","Guide des maps",d.maps.length,"maps","Radar avec le nom de chaque zone",null,"#4b69ff",0],["c2_quiz","Quiz des callouts",null,"","Apprends les zones avant tes potes",null,"#8847ff",0],["c2_cases","Caisses",d.cases.length,"caisses","Le contenu de chaque caisse",(d.cases[1]||{}).img,"#d32ce6",0],["c2_skins","Ma collection",CSOWN.size,"skins","Coche ceux que tu as",null,"#2fbf71",0]])
+  +xgTiles([["c2_skins","Tous les skins",d.skins.length,"skins","Raretés, usure, StatTrak, ta collection",(d.skins.find(s=>/AWP \| Dragon Lore/.test(s.n))||{}).img,"#ffb03a",1],["c2_open","Ouverture de caisse",d.cases.length,"caisses","Les vraies chances, l’animation, ton historique",(d.cases[0]||{}).img,"#eb4b4b",1],["c2_maps","Guide des maps",d.maps.length,"maps","Radar avec le nom de chaque zone",null,"#4b69ff",0],["c2_quiz","Quiz des callouts",null,"","Apprends les zones avant tes potes",null,"#8847ff",0],...(d.weap?[["c2_buy","Simulateur d’achat",null,"","Compose ton achat, vois ton argent au prochain round",(d.weap.w.find(w=>w.id==="ak47")||{}).img,"#2fbf71",1],["c2_weap","Stats des armes",d.weap.w.filter(w=>w.mag).length,"armes","Balles pour tuer selon la distance et le gilet",(d.weap.w.find(w=>w.id==="awp")||{}).img,"#ff7a45",1]]:[]),["c2_cases","Caisses",d.cases.length,"caisses","Le contenu de chaque caisse",(d.cases[1]||{}).img,"#d32ce6",0],["c2_skins","Ma collection",CSOWN.size,"skins","Coche ceux que tu as",null,"#2fbf71",0]])
   +(sk?`<section class="fn-cotd" data-c2="${esc(sk.id)}" style="--fc:${sk.rc||"#eb4b4b"}"><div class="fn-cotd-i"><img src="${esc(sk.img)}" alt=""></div><div class="fn-cotd-t"><small>✨ Le couteau ou les gants du jour</small><h2>${esc(sk.n)}</h2><p>${esc(CS_RFR[sk.r]||sk.r||"")} · usure possible de ${sk.f[0]} à ${sk.f[1]}</p><p class="muted">${sk.cr.length?"Dans : "+sk.cr.slice(0,3).map(esc).join(", ")+(sk.cr.length>3?"…":""):""}</p></div></section>`:"")
   +`<h2 class="sec">📦 Les caisses les plus récentes</h2><div class="fc-row">${d.cases.slice(0,10).map(c=>xgCard({n:c.n,img:c.img,sub:c.d?new Date(c.d).getFullYear():"",col:"#ffb03a",attr:`data-case="${esc(c.id)}"`})).join("")}</div>
-  <p class="muted fn-src">Site de fans non officiel. Skins et caisses : ByMykel/CSGO-API (licence MIT). Radars et zones : awpy-data (licence MIT). Counter-Strike © Valve.</p>`;
+  <p class="muted fn-src">Site de fans non officiel. Skins et caisses : ByMykel/CSGO-API (licence MIT). Radars et zones : awpy-data (licence MIT). Stats d’armes : fichiers du jeu suivis par SteamDatabase. Counter-Strike © Valve.</p>`;
   app.querySelector("[data-c2]")?.addEventListener("click",()=>csSkinModal(sk.id));
   app.querySelectorAll("[data-case]").forEach(b=>b.onclick=()=>{ CSO.case=b.dataset.case; setTab("c2_open"); });
 }
@@ -5946,6 +5969,84 @@ function vaWeapons(app){ const W=D.va.weapons.filter(w=>w.cat!=="Melee").sort((a
     ${w.dmg.length>1?`<small class="muted">Dégâts au-delà de ${w.dmg[1].r[0]} m : tête ${Math.round(w.dmg[1].h)}, corps ${Math.round(w.dmg[1].b)}</small>`:""}</div>`; }).join("")}</div>`).join("")}`;
 }
 function vaQuiz(app){ quizPage(app,"va","Quiz des callouts Valorant",D.va.maps.map(m=>({n:m.n,img:m.img,pts:m.pts.map(p=>[vaName(p),p[2],p[3]])})),"Une zone clignote sur la minimap : trouve son nom. Idéal pour annoncer les bonnes positions à ton équipe."); }
+
+
+// ---- armes et achats CS2 (fichiers du jeu) ----
+const CW_TY=[["PISTOL","Pistolets"],["SUBMACHINEGUN","Mitraillettes"],["RIFLE","Fusils"],["SNIPER_RIFLE","Fusils de précision"],["SHOTGUN","Fusils à pompe"],["MACHINEGUN","Mitrailleuses"]];
+const CW_FR={flashbang:"Flash",hegrenade:"Grenade explosive",smokegrenade:"Fumigène",molotov:"Molotov",incgrenade:"Incendiaire",decoy:"Leurre"};
+const cwN=w=>CW_FR[w.id]||w.n, cw$=n=>Math.round(n).toLocaleString("fr-FR")+" $";
+var CWF=Object.assign({s:"",ty:"",m:10,arm:1,sort:"p"},LS.get("rr_c2_weap",{}));
+// un mètre = 39,37 unités du jeu ; les dégâts baissent de rm tous les 500 unités ; gilet : dégâts x ar/2 ; jambes jamais protégées
+function cwDmg(w,part,m,arm){ const u=m*39.37; if(u>w.rg) return 0; let x=w.d*Math.pow(w.rm,u/500)*({h:w.hs,b:1,v:1.25,j:.75})[part]; if(arm&&part!=="j") x*=Math.min(1,w.ar/2); return Math.floor(x); }
+const cwShots=(w,p,m,a)=>{ const x=cwDmg(w,p,m,a)*w.nb; return x>0?Math.ceil(100/x):null; };
+function csWeap(app){ const X=D.cs.weap; if(!X) return xgNoData(app,"Counter-Strike 2");
+  const draw=()=>{ LS.set("rr_c2_weap",CWF);
+    const ttk=w=>{ const n=cwShots(w,"b",CWF.m,CWF.arm); return n?(n-1)*w.ct:99; };
+    const S={p:(a,b)=>a.p-b.p,ttk:(a,b)=>ttk(a)-ttk(b),k:(a,b)=>b.k-a.k||a.p-b.p,v:(a,b)=>b.v-a.v}[CWF.sort];
+    const L=X.w.filter(w=>w.mag&&w.id!=="taser"&&(!CWF.s||!w.s||w.s===CWF.s)&&(!CWF.ty||w.ty===CWF.ty)).sort(S);
+    app.querySelector("#cwl").innerHTML=L.map(w=>`<div class="vw cw"><img src="${esc(w.img)}" alt="" loading="lazy"><div class="vw-h"><b>${esc(w.n)}<small>${(CW_TY.find(x=>x[0]===w.ty)||["",""])[1]} · ${w.s==="t"?"Terroristes":w.s==="ct"?"Antiterroristes":"Les deux camps"}</small></b><span class="vw-c">${cw$(w.p)}</span></div>
+      <div class="cw-k">${[["h","Tête"],["b","Torse"],["v","Ventre"],["j","Jambes"]].map(([k,l])=>{ const n=cwShots(w,k,CWF.m,CWF.arm); return `<div class="${n===1?"one":""}"><small>${l}</small><b>${n??"—"}</b><i>${n?cwDmg(w,k,CWF.m,CWF.arm)*w.nb+" dég.":"trop loin"}</i></div>`; }).join("")}</div>
+      <dl class="fw-s"><div><dt>Tuer</dt><dd>${ttk(w)<99?ttk(w).toFixed(2).replace(".",",")+" s":"—"}</dd></div><div><dt>Chargeur</dt><dd>${w.mag}</dd></div><div><dt>Tirs/min</dt><dd>${Math.round(60/w.ct)}</dd></div><div><dt>Prime</dt><dd>${w.k} $</dd></div><div><dt>Vitesse</dt><dd>${Math.round(w.v)}</dd></div></dl></div>`).join("")||`<p class="muted">Aucune arme avec ces filtres.</p>`;
+    app.querySelectorAll("[data-cw]").forEach(b=>{ const [k,v]=b.dataset.cw.split(":"); b.classList.toggle("on",String(CWF[k])===v); });
+    app.querySelector("#cwm").textContent=CWF.m+" m"; };
+  const ch=(k,L)=>L.map(([v,l])=>`<button class="chip" data-cw="${k}:${v}">${l}</button>`).join("");
+  app.innerHTML=`<h1>🔫 Armes CS2</h1><p class="lead">Combien de balles pour tuer un adversaire à 100 PV, selon la distance et son gilet. Les chiffres viennent des fichiers du jeu.</p>
+  <div class="cw-bar"><div>${ch("s",[["","Tous"],["t","Terroristes"],["ct","Antiterroristes"]])}</div><div>${ch("ty",[["","Toutes"],...CW_TY])}</div>
+  <label>Distance <input type="range" id="cwr" min="1" max="60" value="${CWF.m}"> <span id="cwm"></span></label><div>${ch("arm",[["1","Gilet + casque"],["0","Sans gilet"]])}</div><div><small class="muted">Trier par</small>${ch("sort",[["p","Prix"],["ttk","Vitesse pour tuer"],["k","Prime"],["v","Mobilité"]])}</div></div>
+  <div class="vw-g" id="cwl"></div>
+  <p class="muted fn-src">Calcul : toutes les balles touchent, même zone à chaque fois, usure du gilet non comptée. Fusils à pompe : tous les plombs touchent. « Tuer » : temps pour tuer en visant le torse. « Prime » : argent gagné par élimination en compétitif. Source : fichiers de Counter-Strike 2 suivis par SteamDatabase (GameTracking-CS2).</p>`;
+  app.querySelectorAll("[data-cw]").forEach(b=>b.onclick=()=>{ const [k,v]=b.dataset.cw.split(":"); CWF[k]=k==="arm"?+v:v; draw(); });
+  app.querySelector("#cwr").oninput=e=>{ CWF.m=+e.target.value; draw(); };
+  draw(); }
+
+var CWB=Object.assign({s:"t",m:4000,b:{},r:"l",l:1,k:1,kw:"",pl:0},LS.get("rr_c2_buy",{}));
+function csBuy(app){ const X=D.cs.weap; if(!X) return xgNoData(app,"Counter-Strike 2"); const E=X.e, FX=E.ammo_grenade_limit_flashbang||2, GX=E.ammo_grenade_limit_total||4;
+  const EQ=[{id:"kevlar",n:"Gilet",p:E.p_kevlar,ic:"🦺",g:"arm"},{id:"casque",n:"Gilet + casque",p:E.p_casque,ic:"🪖",g:"arm"},{id:"kit",n:"Kit de désamorçage",p:E.p_kit,ic:"✂️",g:"kit",s:"ct"}];
+  const grp=w=>w.g||(w.id==="taser"?"zeus":w.ty==="PISTOL"?"sec":w.ty==="GRENADE"?"gr":"pri");
+  const all=[...X.w,...EQ], by=id=>all.find(w=>w.id===id);
+  const free=()=>CWB.s==="t"?["glock"]:["hkp2000","usp_silencer"];
+  const PRE={t:[["Éco",["p250"]],["Force buy",["galilar","kevlar","flashbang"]],["Achat complet",["ak47","casque","smokegrenade","flashbang","molotov"]],["AWP",["awp","casque","smokegrenade","flashbang"]]],
+             ct:[["Éco",["p250"]],["Force buy",["famas","kevlar","flashbang"]],["Achat complet",["m4a1","casque","kit","smokegrenade","flashbang"]],["AWP",["awp","casque","kit","smokegrenade"]]]};
+  const cost=b=>Object.entries(b).reduce((s,[i,n])=>s+(by(i)?by(i).p*n:0),0), full=()=>PRE[CWB.s][2][1].reduce((s,i)=>s+by(i).p,0);
+  const ok=w=>!w.s||w.s===CWB.s;
+  const toggle=id=>{ const w=by(id), g=grp(w), b=CWB.b;
+    if(g==="gr"){ const n=b[id]||0, tot=Object.keys(b).filter(i=>grp(by(i))==="gr").reduce((s,i)=>s+b[i],0), mx=id==="flashbang"?FX:1; if(n>=mx||(n===0&&tot>=GX)){ if(n) delete b[id]; else toast(`Maximum ${GX} grenades`); } else if(tot>=GX) delete b[id]; else b[id]=n+1; }
+    else if(b[id]) delete b[id]; else { for(const i of Object.keys(b)) if(grp(by(i))===g) delete b[i]; b[id]=1; } draw(); };
+  const tile=w=>{ const n=CWB.b[w.id]||0, left=CWB.m-cost(CWB.b); return `<button class="cb-i ${n?"on":""}" data-b="${w.id}" ${!n&&w.p>left&&!["pri","sec","arm"].includes(grp(w))?"disabled":""}>${w.ic?`<span class="ic">${w.ic}</span>`:`<img src="${esc(w.img)}" alt="" loading="lazy">`}<b>${esc(cwN(w))}${n>1?" ×"+n:""}</b><span>${free().includes(w.id)?"Offert":cw$(w.p)}</span></button>`; };
+  const sec=(t,L)=>L.length?`<h2 class="sec">${t}</h2><div class="cb-g">${L.map(tile).join("")}</div>`:"";
+  function draw(){ for(const i of Object.keys(CWB.b)) if(!by(i)||!ok(by(i))||free().includes(i)) delete CWB.b[i];
+    LS.set("rr_c2_buy",CWB);
+    const c=cost(CWB.b), left=CWB.m-c, W=X.w.filter(w=>ok(w)&&!free().includes(w.id));
+    const guns=[...Object.keys(CWB.b).map(by).filter(w=>["pri","sec","zeus"].includes(grp(w))),...free().slice(0,1).map(by)]; if(!guns.some(w=>w.id===CWB.kw)) CWB.kw=guns[0].id;
+    const base=E.cash_team_loser_bonus, step=E.cash_team_loser_bonus_consecutive_rounds;
+    const OUT=CWB.s==="t"?[["w","Victoire par élimination",E.cash_team_elimination_bomb_map],["x","Victoire, la bombe explose",E.cash_team_terrorist_win_bomb],["l","Défaite",null],["d","Défaite, bombe posée puis désamorcée",null]]
+      :[["w","Victoire par élimination ou au temps",E.cash_team_elimination_bomb_map],["x","Victoire par désamorçage",E.cash_team_win_by_defusing_bomb],["l","Défaite",null]];
+    if(!OUT.some(o=>o[0]===CWB.r)) CWB.r="l"; const o=OUT.find(o=>o[0]===CWB.r), loss=base+step*CWB.l;
+    const team=o[2]??loss+(CWB.r==="d"?E.cash_team_planted_bomb_but_defused:0), kill=CWB.k*by(CWB.kw).k, me=CWB.pl&&CWB.r!=="w"?(CWB.s==="t"?E.cash_player_bomb_planted:CWB.r==="x"?E.cash_player_bomb_defused:0):0;
+    const next=Math.min(E.mp_maxmoney,Math.max(0,left)+team+kill+me), fb=full(), act=document.activeElement&&document.activeElement.id;
+    app.innerHTML=`<h1>💵 Simulateur d’achat</h1><p class="lead">Choisis ton équipement et vois combien il te restera au prochain round. Règles du mode compétitif, lues dans les fichiers du jeu.</p>
+    <div class="cw-bar"><div><button class="chip ${CWB.s==="t"?"on":""}" data-s="t">Terroriste</button><button class="chip ${CWB.s==="ct"?"on":""}" data-s="ct">Antiterroriste</button></div>
+      <label for="cbm">Ton argent <input type="number" id="cbm" min="0" max="${E.mp_maxmoney}" step="50" value="${CWB.m}" style="width:110px"></label><div>${PRE[CWB.s].map(([l,L],i)=>`<button class="chip" data-p="${i}">${l} (${cw$(L.reduce((s,x)=>s+by(x).p,0))})</button>`).join("")}<button class="chip" data-p="x">Tout enlever</button></div></div>
+    <div class="cb-l"><div><div class="cb-mini"><span>Total ${cw$(c)}</span><span>Reste <b style="${left<0?"color:#ff4655":""}">${cw$(left)}</b></span></div>${sec("Pistolets",W.filter(w=>grp(w)==="sec").sort((a,b)=>a.p-b.p))}${sec("Équipement",[...EQ.filter(ok),...W.filter(w=>w.id==="taser")])}${sec(`Grenades (${GX} au maximum, dont ${FX} flashs)`,W.filter(w=>grp(w)==="gr").sort((a,b)=>a.p-b.p))}${CW_TY.slice(1).map(([k,l])=>sec(l,W.filter(w=>w.ty===k).sort((a,b)=>a.p-b.p))).join("")}</div>
+    <aside class="cb-s"><div><small class="muted">Il te reste</small><div class="cb-m ${left<0?"neg":""}">${cw$(left)}</div></div>
+      <div class="cb-out">${Object.entries(CWB.b).map(([i,n])=>`<div class="cb-r"><span>${esc(cwN(by(i)))}${n>1?" ×"+n:""}</span><b>${cw$(by(i).p*n)}</b></div>`).join("")||`<span class="muted">Rien d’acheté pour l’instant.</span>`}<div class="cb-r"><span>Total</span><b>${cw$(c)}</b></div></div>${left<0?`<div class="cb-v no">Il te manque ${cw$(-left)}.</div>`:""}
+      <h2>Et au prochain round ?</h2>
+      <label>Le round se finit par<select id="cbr">${OUT.map(x=>`<option value="${x[0]}" ${x[0]===CWB.r?"selected":""}>${x[1]}</option>`).join("")}</select></label>
+      ${o[2]==null?`<label>Compteur de défaites avant ce round<select id="cbl">${[0,1,2,3,4].map(i=>`<option value="${i}" ${i===CWB.l?"selected":""}>${i===4?"4 ou plus":i} : bonus de ${cw$(base+step*i)}</option>`).join("")}</select></label>`:""}
+      <label>Tes éliminations<select id="cbk">${[0,1,2,3,4,5].map(i=>`<option ${i===CWB.k?"selected":""}>${i}</option>`).join("")}</select></label>
+      ${CWB.k?`<label>Avec<select id="cbw">${guns.map(w=>`<option value="${w.id}" ${w.id===CWB.kw?"selected":""}>${esc(w.n)} (${w.k} $ par élimination)</option>`).join("")}</select></label>`:""}
+      ${CWB.r!=="w"&&(CWB.s==="t"||CWB.r==="x")?`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cbp" ${CWB.pl?"checked":""}> C’est moi qui ${CWB.s==="t"?"ai posé la bombe":"ai désamorcé"} (+${CWB.s==="t"?E.cash_player_bomb_planted:E.cash_player_bomb_defused} $)</label>`:""}
+      <div class="cb-out"><div class="cb-r"><span>Bonus d’équipe</span><b>+${cw$(team)}</b></div>${kill?`<div class="cb-r"><span>Éliminations</span><b>+${cw$(kill)}</b></div>`:""}${me?`<div class="cb-r"><span>Bombe</span><b>+${cw$(me)}</b></div>`:""}</div>
+      <div><small class="muted">Argent au prochain round</small><div class="cb-m">${cw$(next)}</div></div>
+      <div class="cb-v ${next>=fb?"ok":"no"}">${next>=fb?`Tu pourras faire un achat complet (${cw$(fb)}).`:`Il te manquera ${cw$(fb-next)} pour un achat complet (${cw$(fb)}).`}</div></aside></div>
+    <p class="muted fn-src">Le compteur de défaites démarre à ${E.mp_starting_losses} à chaque mi-temps, monte de 1 par défaite et baisse de 1 par victoire. Si tu survis, tu gardes ton équipement. Un terroriste encore en vie quand le temps s’écoule sans bombe posée ne touche pas le bonus de défaite. Les achats tout faits sont des exemples courants. Source : fichiers de Counter-Strike 2 suivis par SteamDatabase.</p>`;
+    const on=(q,f)=>{ const e=app.querySelector(q); if(e) e.onchange=()=>{ f(e); draw(); }; };
+    app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{ CWB.s=b.dataset.s; draw(); });
+    app.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>toggle(b.dataset.b));
+    app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ CWB.b={}; if(b.dataset.p!=="x") for(const i of PRE[CWB.s][+b.dataset.p][1]) CWB.b[i]=1; draw(); });
+    on("#cbm",e=>CWB.m=Math.max(0,Math.min(E.mp_maxmoney,Math.round(+e.value||0)))); on("#cbr",e=>CWB.r=e.value); on("#cbl",e=>CWB.l=+e.value); on("#cbk",e=>CWB.k=+e.value); on("#cbw",e=>CWB.kw=e.value); on("#cbp",e=>CWB.pl=e.checked?1:0);
+    if(act&&/^cb/.test(act)) app.querySelector("#"+act)?.focus({preventScroll:true}); }
+  draw(); }
 
 // ======== League of Legends ========
 const LO_TAG={Fighter:"Combattant",Tank:"Tank",Mage:"Mage",Assassin:"Assassin",Marksman:"Tireur",Support:"Support"};

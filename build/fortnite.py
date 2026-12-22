@@ -3,6 +3,10 @@
 import base64, collections, datetime, html, json, os, re, sys, time, urllib.request
 
 B = os.path.dirname(os.path.abspath(__file__))
+# IPv4 d'abord : quand l'IPv6 de la box ne répond pas, Python attendait 60 s à chaque requête
+import socket
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda *a, **k: sorted(_gai(*a, **k), key=lambda x: x[0] != socket.AF_INET)
 C = os.path.join(B, "cache")
 OUT = os.path.join(C, "fortnite.json")
 HIST = os.path.join(C, "fn_shophist.json")

@@ -2,14 +2,27 @@
 import json, os, sys, time, urllib.request
 
 B = os.path.dirname(os.path.abspath(__file__))
+# IPv4 d'abord : quand l'IPv6 de la box ne répond pas, Python attendait 60 s à chaque requête
+import socket
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda *a, **k: sorted(_gai(*a, **k), key=lambda x: x[0] != socket.AF_INET)
 OUT = os.path.join(B, "cache", "servers.json")
 API = "https://metaforge.app/api/rob-run/servers?page={p}&sort=game&desc=1&region={r}&locale=fr&type={t}"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
+T0 = time.time()
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    for essai in range(3):
+        if time.time() - T0 > 240:  # la tâche horaire coupe à 300 s
+            raise TimeoutError("source trop lente")
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.load(r)
+        except Exception:
+            if essai == 2:
+                raise
+            time.sleep(2 + 3 * essai)
 
 def main():
     res = {"at": None, "src": "metaforge.app", "regions": {}}

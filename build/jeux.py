@@ -2,6 +2,7 @@
 # Chaque jeu est gardé dans cache/jeux_<jeu>.json et n'est retéléchargé qu'une fois par jour (les sources sont lourdes).
 # Sources :
 #   CS2      : ByMykel/CSGO-API (licence MIT) pour skins et caisses, pnxenopoulos/awpy-data (MIT) pour radars et callouts
+#              SteamDatabase/GameTracking-CS2 pour les stats d'armes et les règles d'argent (fichiers du jeu)
 #   Valorant : valorant-api.com (API de fans) + vlr.gg (stats des matchs pros : choix des agents par map)
 #   LoL      : Data Dragon (données officielles de Riot)
 #   Brawl    : api.brawlapi.com (Brawlify)
@@ -9,6 +10,10 @@
 import base64, html, io, json, os, re, sys, time, urllib.request, zipfile
 
 B = os.path.dirname(os.path.abspath(__file__))
+# IPv4 d'abord : quand l'IPv6 de la box ne répond pas, Python attendait 60 s à chaque requête
+import socket
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda *a, **k: sorted(_gai(*a, **k), key=lambda x: x[0] != socket.AF_INET)
 C = os.path.join(B, "cache")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 MAXAGE = 20 * 3600
@@ -50,6 +55,44 @@ def _center(planes):
     if not V:
         return None
     return (sum(v[0] for v in V) / len(V), sum(v[1] for v in V) / len(V))
+
+CS_SIDE = {"t": "glock tec9 mac10 ak47 galilar sg556 g3sg1 sawedoff molotov".split(),
+           "ct": "hkp2000 usp_silencer fiveseven mp9 aug famas m4a1 m4a1_silencer scar20 mag7 incgrenade".split()}  # used_by_classes dans items_game.txt
+def cs2_weap(old=None):
+    """armes et règles d'argent : fichiers du jeu suivis par SteamDatabase/GameTracking-CS2"""
+    G = "https://raw.githubusercontent.com/SteamDatabase/GameTracking-CS2/master/game/csgo/"
+    v = raw(G + "pak01_dir/scripts/weapons.vdata").decode("utf-8")
+    cfg = raw(G + "cfg/gamemode_competitive.cfg").decode("utf-8", "ignore")
+    names = {w["id"].replace("base_weapon-", ""): w for w in js("https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/base_weapons.json")}
+    blk = {m[1]: m[2] for m in re.finditer(r"^\t(\w+) = ?\r?\n\t\{\r?\n(.*?)^\t\}", v, re.S | re.M)}
+    def f(b, k, d=0):
+        x = blk.get(b)
+        if x is None:
+            return None
+        m = re.search(r"^\t\t" + k + r" = (.+?)\r?$", x, re.M)
+        if m:
+            return m[1].strip()
+        q = re.search(r'_base = "(\w+)"', x)
+        return f(q[1], k, d + 1) if q and d < 6 else None
+    def n(b, k):
+        m = re.search(r"-?[\d.]+", f(b, k) or "")
+        return float(m[0]) if m else 0
+    W = []
+    for b in blk:
+        if not b.startswith("weapon_") or b not in names or b in ("weapon_c4", "weapon_healthshot") or n(b, "m_nPrice") <= 0:
+            continue
+        ty = (f(b, "m_WeaponType") or "").strip('"').replace("WEAPONTYPE_", "")
+        k = b[7:]
+        W.append({"id": k, "n": names[b]["name"], "img": names[b]["image"], "ty": ty, "s": "t" if k in CS_SIDE["t"] else "ct" if k in CS_SIDE["ct"] else "",
+                  "p": int(n(b, "m_nPrice")), "d": n(b, "m_nDamage"), "nb": int(n(b, "m_nNumBullets")), "ar": n(b, "m_flArmorRatio"), "hs": n(b, "m_flHeadshotMultiplier"),
+                  "rm": n(b, "m_flRangeModifier"), "rg": n(b, "m_flRange"), "ct": n(b, "m_flCycleTime"), "mag": int(n(b, "m_iMaxClip1")), "k": int(n(b, "m_nKillAward")),
+                  "v": n(b, "m_flMaxSpeed"), "auto": 1 if f(b, "m_bIsFullAuto") == "true" else 0})
+    E = {m[1]: float(m[2]) for m in re.finditer(r"^\s*((?:cash_|mp_startmoney|mp_maxmoney|mp_starting_losses|ammo_grenade_limit)\w*)\s+(-?[\d.]+)", cfg, re.M)}
+    for b, k in (("item_kevlar", "kevlar"), ("item_assaultsuit", "casque"), ("item_defuser", "kit")):
+        E["p_" + k] = n(b, "m_nPrice")
+    if len(W) < 35 or "cash_team_loser_bonus" not in E or not E["p_kevlar"]:
+        raise ValueError(f"armes CS2 illisibles ({len(W)})")
+    return {"w": W, "e": E}
 
 def cs2():
     A = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/"
@@ -97,7 +140,15 @@ def cs2():
                   "img": "data:image/png;base64," + base64.b64encode(radars[key]).decode(),
                   "lower": ("data:image/png;base64," + base64.b64encode(radars[key + "_lower"]).decode()) if key + "_lower" in radars else None})
     M.sort(key=lambda m: m["n"])
-    return {"skins": S, "cases": K, "maps": M, "awpy": rel.get("tag_name")}
+    try:
+        wp = cs2_weap()
+    except Exception as e:  # format du jeu changé : on garde les dernières stats connues
+        print("armes CS2 :", e)
+        try:
+            wp = json.load(open(os.path.join(C, "jeux_cs.json"), encoding="utf-8")).get("weap")
+        except Exception:
+            wp = None
+    return {"skins": S, "cases": K, "maps": M, "weap": wp, "awpy": rel.get("tag_name")}
 
 # ---------------- Valorant ----------------
 VLR = "https://www.vlr.gg"
@@ -338,7 +389,8 @@ def main(force=False):
     rep = []
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
-        if not force and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
+        vieux = k == "cs" and os.path.exists(p) and '"weap":{' not in open(p, encoding="utf-8").read()
+        if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:
             d = f(); d["at"] = int(time.time() * 1000)
