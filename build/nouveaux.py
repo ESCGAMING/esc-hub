@@ -27,6 +27,9 @@ def js(url, essais=3):
                 raise
             time.sleep(3 + 5 * i)
 
+def brut(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=40) as r: return r.read()
+
 def ancien(k):
     try:
         return json.load(open(os.path.join(C, f"jeux_{k}.json"), encoding="utf-8"))
@@ -643,7 +646,100 @@ def warframe():
     return {"f": FR, "w": WE, "m": MO, "T": {"f": T(ff), "w": {ID(x): net(x.get("description")) for x in wf_ if x.get("name")}}, "rd": rd, "rl": rl, "live": live, "base": int(time.time() * 1000),
         "cy": {"va": [iso(wo["vallisCycle"]["expiry"]), 1 if wo["vallisCycle"]["isWarm"] else 0], "za": [iso(wo["zarimanCycle"]["expiry"]), 1 if wo["zarimanCycle"]["state"] == "corpus" else 0], "du": [iso(wo["duviriCycle"]["expiry"]), wo["duviriCycle"]["state"]], "ce": [iso(wo["cetusCycle"]["expiry"]), 1 if wo["cetusCycle"]["isDay"] else 0], "ea": [iso(wo["earthCycle"]["expiry"]), 1 if wo["earthCycle"]["isDay"] else 0]}}
 
-SRC = {"wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Genshin Impact (genshin-db, MIT ; codes hoyo-codes.seria.moe ; calendrier api.ennead.cc) ----------------
+def genshin():
+    import gzip
+    old = ancien("gi"); p = os.path.join(C, "jeux_gien.json"); frais = old.get("c") and time.time() * 1000 - (old.get("base") or 0) < 24 * 36e5 and os.path.exists(p)
+    def direct(nom):
+        r = {}
+        try: a = [[x["code"].strip(), x.get("rewards") or "", 1] for x in js("https://hoyo-codes.seria.moe/codes?game=genshin")["codes"] if x.get("status") == "OK"]
+        except Exception: a = []
+        try: b = {x["code"].strip(): "; ".join(x.get("rewards") or []) for x in js("https://api.ennead.cc/mihoyo/genshin/codes")["active"]}
+        except Exception: b = {}
+        for x in a:
+            if x[0] in b: x[2] = 2; x[1] = x[1] or b[x[0]]
+        vus = {x[0] for x in a}; a += [[k, v, 1] for k, v in b.items() if k not in vus]
+        lots = lambda s: [[m[1].strip(), int(m[2])] if (m := re.match(r"(.+?)\s*[*×x]\s*(\d+)$", z.strip())) else [z.strip(), 1] for z in s.split(";") if z.strip()]
+        if a: r["co"] = [[c, [[nom.get(n.lower(), n), n, q] for n, q in lots(s)], k] for c, s, k in a if re.fullmatch(r"[A-Za-z0-9]{6,30}", c)]
+        try:
+            f, e = (js("https://api.ennead.cc/mihoyo/genshin/calendar?lang=" + l) for l in ("fr-fr", "en-us")); en = {(k, x.get("id"), x["start_time"]): x["name"] for k in ("events", "challenges") for x in e.get(k, [])}
+            r["ev"] = [[x["name"], en.get((k, x.get("id"), x["start_time"]), x["name"]), x["start_time"] * 1000, x["end_time"] * 1000, 1 if k == "challenges" else 0] for k in ("events", "challenges") for x in f.get(k, []) if x.get("start_time") and x.get("end_time")]
+            r["ba"] = [[x.get("version") or "", [[z["id"], z["name"], z["rarity"]] for z in x.get("characters") or []], [[z["id"], z["name"], z["rarity"]] for z in x.get("weapons") or []], x["start_time"] * 1000, x["end_time"] * 1000] for x in f.get("banners", []) if x.get("start_time")]
+        except Exception as x:
+            if "-v" in sys.argv: print("calendrier :", repr(x)[:120])
+        r["t"] = int(time.time() * 1000); return r
+    if frais:
+        nw = direct(old.get("nom") or {}); old["live"] = {**(old.get("live") or {}), **nw}; old.pop("at", None); return old
+    D_ = "https://raw.githubusercontent.com/theBowja/genshin-db-dist/main/data/gzips/"; K = "characters talents constellations weapons artifacts materials foods enemies".split()
+    def lit(a): return json.loads(gzip.decompress(brut(D_ + a[0] + "-" + a[1] + ".min.json.gzip")))
+    with ThreadPoolExecutor(6) as ex: R = dict(zip([(l, k) for l in ("french", "english") for k in K], ex.map(lit, [(l, k) for l in ("french", "english") for k in K])))
+    F = {k: R["french", k]["data"]["French"][k] for k in K}; E = {k: R["english", k]["data"]["English"][k] for k in K}; IM = {k: R["french", k]["image"].get(k, {}) for k in K}; ST = {k: R["french", k]["stats"].get(k, {}) for k in ("characters", "talents", "weapons")}; CU = {k: R["french", k]["curve"][k] for k in ("characters", "weapons")}; VE = R["french", "characters"]["version"]["characters"]
+    def net(s):
+        s = re.sub(r"\{M#([^}]*)\}\{F#[^}]*\}|\{F#[^}]*\}\{M#([^}]*)\}", lambda m: m[1] or m[2] or "", s or ""); s = s.replace("{NON_BREAK_SPACE}", " ").replace("\\n", "\n")
+        return re.sub(r"[ \t]+", " ", re.sub(r"<[^>]*>|\{/?[A-Z_]+[^}]*\}", "", s)).lstrip("#").strip()
+    EL = ["ELEMENT_PYRO", "ELEMENT_HYDRO", "ELEMENT_ANEMO", "ELEMENT_ELECTRO", "ELEMENT_DENDRO", "ELEMENT_CRYO", "ELEMENT_GEO"]; WT = ["WEAPON_SWORD_ONE_HAND", "WEAPON_CLAYMORE", "WEAPON_POLE", "WEAPON_BOW", "WEAPON_CATALYST"]
+    cost = lambda co, n0, n1, pre: [[[x["id"], x["count"]] for x in co.get(pre + str(i), [])] for i in range(n0, n1)]
+    used = set(); T = {"f": {}, "e": {}}; ch = []
+    def textes(G, k, kt):
+        x, t, c = G["characters"][k], G["talents"][kt], G["constellations"][kt]; o = lambda z: [net(z["name"]), net(z.get("description"))]
+        cb = [z for z in ("combat1", "combat2", "combatsp", "combat3") if t.get(z)]
+        return {"n": net(x["name"]), "ti": net(x.get("title")), "d": net(x.get("description")), "s": x.get("substatText") or "", "rg": x.get("region") or x.get("affiliation") or "", "b": x.get("birthday") or "", "t": [o(t[z]) + [[net(l) if "{param" not in l else re.sub(r"\{NON_BREAK_SPACE\}", " ", re.sub(r"\{/?(LINK|F|M)[^}]*\}|<[^>]*>", "", l)) for l in (t[z].get("attributes") or {}).get("labels", [])]] for z in cb], "p": [o(t[z]) for z in ("passive1", "passive2", "passive3", "passive4") if t.get(z)], "k": [o(c["c" + str(i)]) for i in range(1, 7) if c.get("c" + str(i))]}
+    TE = {"geo": 6, "electro": 3, "anemo": 2, "dendro": 4, "hydro": 1, "pyro": 0, "cryo": 5}
+    for kt in F["talents"]:
+        k, el = kt, None
+        if kt not in F["characters"]:
+            m = re.search(r"(geo|electro|anemo|dendro|hydro|pyro|cryo)$", re.sub(r"[^a-z]", "", E["talents"].get(kt, {}).get("name", "").lower())); k = "lumine"
+            if not m or k not in F["characters"]: continue
+            el = TE[m[1]]
+        if k not in E["characters"] or kt not in F["constellations"] or kt not in E["talents"]: continue
+        x, t, s = F["characters"][k], F["talents"][kt], ST["characters"].get(k); im, ti, ci = IM["characters"].get(k, {}), IM["talents"].get(kt, {}), IM["constellations"].get(kt, {}); id_ = str(x["id"]) + ("-" + str(el) if el is not None else "")
+        if not s or (el is None and x["elementType"] not in EL): continue
+        cu, pr = CU["characters"]["90"], s["promotion"][-1]; b90 = [round(s["base"][q] * cu[s["curve"][q]] + pr[q]) for q in ("hp", "attack", "defense")] + [round(pr.get("specialized") or 0, 4)]
+        cb = [z for z in ("combat1", "combat2", "combatsp", "combat3") if t.get(z)]
+        pm = [[[round(v, 4) for v in L[:13]] for L in (((ST["talents"].get(kt) or {}).get(z) or {}).get("param" + str(i)) or [] for i in range(1, 1 + max([int(q) for q in re.findall(r"param(\d+)", " ".join((t[z].get("attributes") or {}).get("labels", [])))] or [0])))] for z in cb]
+        ca, ct = cost(x["costs"], 1, 7, "ascend"), cost(t.get("costs") or {}, 2, 11, "lvl"); used |= {i for L in ca + ct for i, _ in L}
+        ch.append({"id": id_, "i": im.get("filename_icon", ""), "e": el if el is not None else EL.index(x["elementType"]), "w": WT.index(x["weaponType"]), "r": x["rarity"], "v": VE.get(k, ""), "s": b90, "sp": x.get("substatType") or "", "ca": ca, "ct": ct, "ti": [ti.get("filename_" + z, "") for z in cb], "pi": [ti.get("filename_" + z, "") for z in ("passive1", "passive2", "passive3", "passive4") if t.get(z)], "ki": [ci.get("filename_c" + str(i), "") for i in range(1, 7)], "pm": pm})
+        for a, G in (("f", F), ("e", E)):
+            z = textes(G, k, kt)
+            if el is not None: z["n"] = net(G["talents"][kt]["name"])
+            T[a].setdefault("c", {})[id_] = z
+    we = []
+    for k, x in F["weapons"].items():
+        s = ST["weapons"].get(k)
+        if not s or not x.get("costs") or k not in E["weapons"]: continue
+        n = s["promotion"][-1]["maxlevel"]; cu = CU["weapons"][str(n)]; ca = cost(x["costs"], 1, 7, "ascend"); ca = [L for L in ca if L]; used |= {i for L in ca for i, _ in L}; q = (s["base"].get("specialized") or 0) * cu.get(s["curve"].get("specialized"), 0)
+        we.append({"id": x["id"], "i": IM["weapons"].get(k, {}).get("filename_icon", ""), "w": WT.index(x["weaponType"]), "r": x["rarity"], "s": [n, round(s["base"]["attack"] * cu[s["curve"]["attack"]] + s["promotion"][-1]["attack"]), round(q, 4)], "sp": x.get("mainStatType") or "", "ca": ca})
+        for a, G in (("f", F), ("e", E)):
+            z = G["weapons"][k]; T[a].setdefault("w", {})[x["id"]] = [net(z["name"]), net(z.get("effectName")), net((z.get("r1") or {}).get("description")), net((z.get("r5") or {}).get("description")), z.get("mainStatText") or "", net(z.get("description"))]
+    PI = ("flower", "plume", "sands", "goblet", "circlet"); ar = []
+    for k, x in F["artifacts"].items():
+        if k not in E["artifacts"]: continue
+        im = IM["artifacts"].get(k, {}); ar.append({"id": x["id"], "r": max(x["rarityList"]), "i": [im.get("filename_" + q, "") for q in PI]})
+        for a, G in (("f", F), ("e", E)): z = G["artifacts"][k]; T[a].setdefault("a", {})[x["id"]] = [net(z["name"]), net(z.get("effect1Pc") or z.get("effect2Pc")), net(z.get("effect4Pc")), [net((z.get(q) or {}).get("name")) for q in PI], 1 if z.get("effect1Pc") else 2]
+    fo = []
+    for k, x in F["foods"].items():
+        if k not in E["foods"] or not x.get("ingredients"): continue
+        used |= {i["id"] for i in x["ingredients"]}; fo.append({"id": x["id"], "i": IM["foods"].get(k, {}).get("filename_icon", ""), "r": x["rarity"], "g": [[i["id"], i["count"]] for i in x["ingredients"]]})
+        for a, G in (("f", F), ("e", E)): z = G["foods"][k]; T[a].setdefault("o", {})[x["id"]] = [net(z["name"]), net(z.get("effect")), z.get("filterText") or ""]
+    MI = {x["id"]: k for k, x in F["materials"].items()}; en = []; vus = set()
+    for k, x in F["enemies"].items():
+        if k not in E["enemies"] or x["id"] in vus or not x.get("name"): continue
+        dr = [i["id"] for i in x.get("rewardPreview") or [] if i["id"] in MI and i["id"] not in (102, 105, 202)]; vus.add(x["id"]); used |= set(dr)
+        en.append({"id": x["id"], "i": IM["enemies"].get(k, {}).get("filename_icon", ""), "k": {"COMMON": 0, "ELITE": 1, "BOSS": 2}.get(x.get("enemyType"), 0), "g": dr})
+        for a, G in (("f", F), ("e", E)): z = G["enemies"][k]; T[a].setdefault("n", {})[x["id"]] = [net(z["name"]), z.get("categoryText") or ""]
+    J = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]; ma = {}
+    for i in used:
+        k = MI.get(i)
+        if not k or k not in E["materials"]: continue
+        x = F["materials"][k]; ma[i] = [IM["materials"].get(k, {}).get("filename_icon", "UI_ItemIcon_" + str(i)), x.get("rarity") or 1, [J.index(d) for d in x.get("daysOfWeek") or []], x.get("sortRank") or 0]
+        for a, G in (("f", F), ("e", E)): z = G["materials"][k]; T[a].setdefault("m", {})[i] = [net(z["name"]), z.get("typeText") or "", net(z.get("dropDomainName")), [net(q) for q in z.get("sources") or [] if "{0}" not in q][:4]]
+    man = [i for i in used if i not in ma]; assert len(ch) > 120 and len(we) > 200 and len(ar) > 50 and len(ma) > 450 and len(man) < 10, f"incomplet {len(ch)} {len(we)} {len(ar)} {len(ma)} {man[:9]}"
+    nom = {net(E[g][k]["name"]).lower(): net(x["name"]) for g in ("foods", "materials") for k, x in F[g].items() if k in E[g]}; nom["primogem"] = "Primo-gemmes"
+    lv = direct(nom); util = {n.lower() for _, L, _ in lv.get("co", []) for _, n, _ in L}
+    json.dump(T["e"], open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    return {"c": ch, "w": we, "a": ar, "o": fo, "n": en, "m": ma, "T": T["f"], "live": {**(old.get("live") or {}), **lv}, "nom": {k: v for k, v in nom.items() if k in util or k in ("mora", "primogem", "hero's wit", "adventurer's experience", "mystic enhancement ore", "fine enhancement ore", "enhancement ore", "wanderer's advice")}, "base": int(time.time() * 1000)}
+
+SRC = {"gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -660,7 +756,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(10) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(11) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")

@@ -177,6 +177,21 @@ def generer(d, web):
         P.append(("dead-by-daylight/vitesse-tueurs", "Dead by Daylight : vitesse et rayon de terreur des tueurs", f"La vitesse de base et le rayon de terreur des {len(KL)} tueurs de Dead by Daylight, version {dd['v']}.", "dd_speed", "Voir les fiches des tueurs", dst("n", ("Tueur", "Vitesse", "Rayon de terreur")), None))
         MCP["dd"] = ("dead-by-daylight/vitesse-tueurs", ("dead-by-daylight/killer-speeds", "Dead by Daylight: killer speeds and terror radius", f"Base movement speed and terror radius of all {len(KL)} Dead by Daylight killers, version {dd['v']}.", "Open killer pages", dst("en", ("Killer", "Speed", "Terror radius"))))
 
+    # ---- Genshin Impact : codes et jours des donjons ----
+    gi = d.get("gi") or {}; gen = d.get("gien") or {}
+    if gi.get("c"):
+        JF = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]; JE = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]; CO = [c for c in (gi.get("live") or {}).get("co", []) if c[2] > 1]
+        def gco(k): return ("<table>" + "".join(f'<tr><td><b>{e(c[0])}</b></td><td>{e(", ".join(f"{q} {en if k else fr}" for fr, en, q in c[1]))}</td></tr>' for c in CO) + "</table>") if CO else f"<p>{'No confirmed code right now.' if k else 'Aucun code confirmé en ce moment.'}</p>"
+        def gch(k):
+            T = gen if k else gi["T"]; J = JE if k else JF; o = ""
+            for x in sorted(gi["c"], key=lambda x: T["c"][x["id"]]["n"]):
+                b = max((i for L in x["ct"] for i, _ in L if str(i) in gi["m"] and gi["m"][str(i)][2]), key=lambda i: gi["m"][str(i)][1], default=None)
+                if b: o += f'<tr><td>{e(T["c"][x["id"]]["n"])}</td><td>{e(T["m"][str(b)][0])}</td><td>{", ".join(J[q] for q in gi["m"][str(b)][2])}</td></tr>'
+            return f"<table><tr><th>{'Character' if k else 'Personnage'}</th><th>{'Talent book' if k else 'Livre'}</th><th>{'Days' if k else 'Jours'}</th></tr>{o}</table>"
+        P.append(("genshin-impact/codes", "Codes Genshin Impact actifs", "Les codes Genshin Impact confirmés par deux sources, avec leurs récompenses. Mis à jour toutes les heures.", "gi_now", "Voir les codes et bannières", gco(0), None)); MCP["gi_co"] = ("genshin-impact/codes", ("genshin-impact/active-codes", "Active Genshin Impact codes", "Genshin Impact codes confirmed by two sources, with their rewards. Updated hourly.", "See codes and banners", gco(1)))
+        P.append(("genshin-impact/livres-aptitude", "Genshin Impact : jours des livres d'aptitude par personnage", f"Quel livre d'aptitude farmer pour chacun des {len(gi['c'])} personnages, et quels jours.", "gi_plan", "Ouvrir le planificateur", gch(0), None))
+        if gen: MCP["gi_bk"] = ("genshin-impact/livres-aptitude", ("genshin-impact/talent-books", "Genshin Impact: talent book days for every character", f"Which talent book to farm for all {len(gi['c'])} characters, and on which days.", "Open the planner", gch(1)))
+
     # ---- Warframe : reliques des Warframes prime ----
     wa = d.get("wa") or {}
     if wa.get("f"):
@@ -264,7 +279,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"genshin-impact": "Données : genshin-db (MIT), hoyo-codes, ennead.cc. Genshin Impact © HoYoverse.", "warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}
