@@ -138,6 +138,8 @@ def generer(d, web):
             table(["", "Item", "Rarity", "Price at level 1", "Price at level 5"], [[im(pic(i), ne(i)), td(ne(i)), td(RA.get(i.get("rarity"), "")), td(usd(prix(i)), "n"), td(usd(((i.get("levels") or {}).get("Prix de vente") or [""])[-1]), "n")] for i in val]))
         EN["rob-run/cargaisons"] = ("rob-run/cargo", "ROB RUN: price of every cargo", f"What the {len(car)} cargo crates in ROB RUN pay at the smuggler, at criminal level 1 and level 5.", "See what is inside",
             table(["", "Cargo", "Rarity", "Smuggler (level 1)", "Level 5"], [[im(pic(i), ne(i)), td(ne(i)), td(RA.get(i.get("rarity"), "")), td(usd(prix(i)), "n"), td(usd(((i.get("levels") or {}).get("Remise au contrebandier") or [""])[-1]), "n")] for i in car]))
+        EN["rob-run/cles"] = ("rob-run/keys", "ROB RUN: every key and its sell price", f"All {len(cles)} keys and access cards in ROB RUN with their picture, rarity and sell price.", "See keys on the map",
+            table(["", "Key", "Rarity", "Sell price"], [[im(pic(i), ne(i)), td(ne(i)), td(RA.get(i.get("rarity"), "")), td(usd(prix(i)), "n")] for i in cles]))
         if d.get("troc"):
             nk = lambda k: NE.get(k, k)
             EN["rob-run/trocs-de-lenny"] = ("rob-run/lenny-trades", "ROB RUN: every Lenny trade", f"All {len(d['troc'])} trades you can make with Lenny in ROB RUN: what you give and what you get.", "Tick what I already have",
