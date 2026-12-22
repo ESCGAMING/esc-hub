@@ -152,6 +152,15 @@ def generer(d, web):
         P.append(("minecraft/potions", "Minecraft : toutes les recettes de potions", f"Les {len(PO)} potions de Minecraft Java {mc['v']} avec leurs ingrédients dans l'ordre, à partir d'une fiole d'eau.", "mc_brew", "Voir chaque étape en images", bre(0) + "<p>Ajoute de la poudre à canon pour une potion jetable, puis du souffle de dragon pour une potion persistante.</p>", None))
         MCP["po"] = ("minecraft/potions", ("minecraft/potion-recipes", "Minecraft: every potion recipe", f"All {len(PO)} potions in Minecraft Java {mc['v']} with their ingredients in order, starting from a water bottle.", "See each step with pictures", bre(1) + "<p>Add gunpowder for a splash potion, then dragon's breath for a lingering potion.</p>"))
 
+    # ---- Pokémon Pocket : cartes de la dernière extension ----
+    pk = d.get("pk") or {}
+    if pk.get("s"):
+        s = max((x for x in pk["s"] if x["p"] and not x["k"].startswith(("PROMO", "SP"))), key=lambda x: x["d"]); CC = [c for c in pk["c"] if c[0] == s["k"]]
+        RP = {"C": "◆", "U": "◆◆", "R": "◆◆◆", "RR": "◆◆◆◆", "AR": "★", "SR": "★★", "SAR": "★★", "IM": "★★★", "UR": "♛", "S": "✦", "SSR": "✦✦"}
+        crt = lambda n: '<div class="g">' + "".join(f'<div class="c"><img src="https://cdn.jsdelivr.net/gh/flibustier/pokemon-tcg-exchange@main/public/images/thumbnails/{c[0]}/{c[1]}.webp" alt="{e(c[n])}" loading="lazy" style="aspect-ratio:208/290"><b>{e(c[n])}</b>{c[1]} · {RP.get(c[4], "")}</div>' for c in CC) + "</div>"
+        P.append(("pokemon-pocket/derniere-extension", f"Pokémon Pocket : toutes les cartes de {s['n']}", f"Les {len(CC)} cartes de l'extension {s['n']} ({s['k']}) de Pokémon TCG Pocket, avec leur image et leur rareté.", "pk_cards", "Cocher ma collection", crt(2), None))
+        MCP["pk"] = ("pokemon-pocket/derniere-extension", ("pokemon-pocket/latest-set", f"Pokémon Pocket: every card in {s['en']}", f"All {len(CC)} cards in the {s['en']} ({s['k']}) set of Pokémon TCG Pocket, with picture and rarity.", "Track my collection", crt(3)))
+
     # ---- versions anglaises (mêmes données ; noms anglais quand la source les donne) ----
     EN = {}  # chemin français -> (chemin, titre, description, bouton, corps)
     try: NE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_en.json"), encoding="utf-8"))
@@ -222,7 +231,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}

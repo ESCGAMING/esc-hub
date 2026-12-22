@@ -334,7 +334,26 @@ def deadlock():
     except Exception as e: print("évolution Deadlock :", repr(e)[:120])
     return {"heroes": out, "ct": {a: {b: w for b, w in v.items() if b in ids} for a, v in ct.items() if a in ids}, "sy": {a: {b: w for b, w in v.items() if b in ids} for a, v in sy.items() if a in ids}, "items": U}
 
-SRC = {"g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Pokémon TCG Pocket (base ouverte, licence MIT) ----------------
+def pocket():
+    R = "https://cdn.jsdelivr.net/gh/flibustier/pokemon-tcg-pocket-database@main/dist/"
+    with ThreadPoolExecutor(6) as ex: sets, fr, en, xt, ra, tx = ex.map(lambda f: js(R + f + ".json"), ["sets", "cards.fr", "cards", "cards.extra", "rarities", "pullRates"])
+    cle = lambda c: (c["set"], c["number"]); E = {cle(c): c for c in en}; X = {cle(c): c for c in xt}; N = {E[cle(c)]["name"]: c["name"] for c in fr if cle(c) in E}
+    img = {(c["set"], c["image"]) for c in fr}; C = []
+    for c in fr:
+        k = cle(c); x = X.get(k) or {}; e = E.get(k) or c
+        # boosters de luxe : la version brillante d'une carte a la même image, numérotée _01_
+        br = 1 if c["set"] in ("A4b", "B4b") and c["rarity"] in ("C", "U", "R") and "_01_" in c["image"] and (c["set"], c["image"].replace("_01_", "_00_")) in img else 0
+        L = [c["set"], c["number"], c["name"], e["name"], c["rarity"], c.get("packs") or [], x.get("element"), x.get("type"), x.get("stage"), x.get("health"), x.get("retreatCost"), x.get("weakness"), x.get("evolvesFrom"), br]
+        while L[-1] in (None, 0, ""): L.pop()
+        C.append(L)
+    fp = lambda p: N.get(p) or N.get(p + " ex") or N.get(p.replace("Dual Fusion ", "")) or N.get(p.replace("Dual Fusion ", "") + " ex") or p
+    S = [{"k": s["code"], "d": s["releaseDate"], "n": s["name"].get("fr") or s["name"]["en"], "en": s["name"]["en"], "p": s.get("packs") or [], "pf": {p: re.sub(r"-ex$", "", fp(p)) for p in s.get("packs") or []}} for g in sets.values() for s in g]
+    T = {k: [{"n": n, "a": t["appearance_rate"], "s": list(t["slots"].values())} for n, t in v.items()] for k, v in tx.items()}
+    assert len(C) > 4000 and len(T) > 15, "données incomplètes"
+    return {"c": C, "s": S, "r": ra, "t": T}
+
+SRC = {"pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -350,7 +369,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(5) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(6) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")
