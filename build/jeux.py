@@ -241,7 +241,32 @@ def valorant():
         stats = vlr_stats()
     except Exception as e:
         stats = {"maps": {}, "events": [], "err": str(e)}
-    return {"agents": AG, "weapons": W, "maps": MP, "stats": stats}
+    # skins : fichier à part, lu seulement par les pages qui en ont besoin
+    TI = {"12683d76-48d7-84a3-4e09-6985794f0445": 0, "0cebb8be-46d7-c12a-d306-e9907bfc5a25": 1, "60bca009-4182-7998-dee7-b8a2558dc369": 2, "e046854e-406c-37f4-6607-19a9ba8426fc": 3, "411e4a55-4e59-7757-41f0-86a53f101bb5": 4}
+    LI = {"VFX": "V", "Animation": "A", "Finisher": "F", "SoundEffects": "S", "KillCounter": "K", "KillEffect": "F", "Transformation": "T", "InspectAndKill": "I", "KillBanner": "R", "HeartbeatAndMapSensor": "H"}
+    wf = js(A + "weapons?language=fr-FR")["data"]; en = {s["uuid"]: s["displayName"] for w in js(A + "weapons?language=en-US")["data"] for s in w["skins"]}
+    vid = lambda u: (re.search(r"/([0-9a-f-]{36})_default", u or "") or [None, None])[1]; rel = ""
+    SK = []
+    for w in wf:
+        for s in w["skins"]:
+            ic = s.get("displayIcon") or next((c.get("fullRender") or c.get("displayIcon") for c in s["chromas"] if c.get("fullRender") or c.get("displayIcon")), None)
+            if not s.get("contentTierUuid") or not ic: continue
+            L = [[LI.get((l.get("levelItem") or "").split("::")[-1], "O"), vid(l.get("streamedVideo"))] for l in s["levels"]]
+            for l in s["levels"]:
+                m = re.search(r"/videos/([^/]+)/", l.get("streamedVideo") or ""); rel = m[1] if m else rel
+            CH = []
+            for i, c in enumerate(s["chromas"]):
+                m = re.search(r"\(([^()]*)\)\s*$", c["displayName"].replace("\n", " ")); CH.append([m[1].strip() if i and m else "De base", c["uuid"], vid(c.get("streamedVideo"))])
+            x = {"id": s["uuid"][:13], "n": s["displayName"].strip(), "w": w["displayName"], "t": TI.get(s["contentTierUuid"], 0), "img": ic, "l": L, "c": CH}
+            if en.get(s["uuid"], x["n"]).strip() != x["n"]: x["e"] = en[s["uuid"]].strip()
+            SK.append(x)
+    if len(SK) < 500 or len({x["id"] for x in SK}) != len(SK): raise ValueError("skins Valorant incomplets")
+    json.dump({"rel": rel, "w": [w["displayName"] for w in wf if any(x["w"] == w["displayName"] for x in SK)], "s": SK}, open(os.path.join(C, "jeux_vas.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    GE = [{"n": g["displayName"], "d": g["description"], "p": (g.get("shopData") or {}).get("cost") or 0, "img": g.get("displayIcon")} for g in js(A + "gear?language=fr-FR")["data"]]
+    se = js(A + "seasons?language=fr-FR")["data"]; pa = {x["uuid"]: x["displayName"] for x in se}
+    AC = [[x.get("title") or (pa.get(x.get("parentUuid"), "") + " " + x["displayName"]), x["startTime"], x["endTime"]] for x in se if (x.get("type") or "").endswith("::Act") and x["endTime"] > time.strftime("%Y-%m-%d")][:4]
+    AC.sort(key=lambda x: x[1])
+    return {"agents": AG, "weapons": W, "maps": MP, "stats": stats, "gear": GE, "acts": AC}
 
 # ---------------- League of Legends ----------------
 def lol():
@@ -600,7 +625,7 @@ def main(force=False):
     for k, f in GAMESRC.items():
         p = os.path.join(C, f"jeux_{k}.json")
         tx = open(p, encoding="utf-8").read() if k in ("cs", "va", "lo", "bs") and os.path.exists(p) else ""  # copie d'avant un changement de format
-        vieux = bool(tx) and ((k == "bs" and ('"icv":3' not in tx or not os.path.exists(os.path.join(C, "jeux_bsen.json")))) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and "<whitebold>" in tx))
+        vieux = bool(tx) and ((k == "bs" and ('"icv":3' not in tx or not os.path.exists(os.path.join(C, "jeux_bsen.json")))) or (k == "cs" and '"weap":{' not in tx) or (k == "lo" and ('"en":' not in tx or '"armorperlevel"' not in tx or not re.search(r'"attackdamageperlevel":[1-9]', tx))) or (k == "va" and ("<whitebold>" in tx or '"acts":' not in tx or not os.path.exists(os.path.join(C, "jeux_vas.json")))))
         if not force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < MAXAGE:
             rep.append(f"{k}: à jour"); continue
         try:

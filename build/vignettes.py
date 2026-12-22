@@ -5,7 +5,7 @@ import concurrent.futures as cf, hashlib, io, json, os, re, subprocess, sys, tim
 
 B = os.path.dirname(os.path.abspath(__file__)); C = os.path.join(B, "cache"); V = os.path.join(C, "vig"); BUDGET = 260  # secondes au plus par passage
 cle = lambda u: hashlib.sha1(u.encode()).hexdigest()[:16]
-IMG = re.compile(r'https://(?:media\.valorant-api\.com/(?:agents|maps|weapons)/|d15f34w2p8l1cc\.cloudfront\.net/overwatch/|blz-contentstack-images\.akamaized\.net/|overfast-api\.tekrop\.fr/static/|static\.metaforge\.app/arc-raiders/|unhbvkszwhczbjxgetgk\.supabase\.co/|fortnite-api\.com/images/cosmetics/br/newdisplayassets/|fortnite-api\.com/images/vbuck)[^"\\\s]+')
+IMG = re.compile(r'https://(?:media\.valorant-api\.com/(?:agents|maps|weapons|weaponskins|weaponskinchromas|gear)/|d15f34w2p8l1cc\.cloudfront\.net/overwatch/|blz-contentstack-images\.akamaized\.net/|overfast-api\.tekrop\.fr/static/|static\.metaforge\.app/arc-raiders/|unhbvkszwhczbjxgetgk\.supabase\.co/|fortnite-api\.com/images/cosmetics/br/newdisplayassets/|fortnite-api\.com/images/vbuck)[^"\\\s]+')
 
 def cote(u):  # plus grand côté gardé, assez large pour un écran de téléphone net
     if "/splash" in u: return 1400
@@ -18,7 +18,7 @@ def cote(u):  # plus grand côté gardé, assez large pour un écran de téléph
 
 def adresses():
     U = []
-    for f in ("jeux_va.json", "jeux_ow.json", "jeux_ar.json", "fortnite.json"):
+    for f in ("jeux_va.json", "jeux_vas.json", "jeux_ow.json", "jeux_ar.json", "fortnite.json"):
         try: t = open(os.path.join(C, f), encoding="utf-8").read()
         except OSError: continue
         U += IMG.findall(t.replace("\\/", "/"))
