@@ -16,6 +16,13 @@ self.addEventListener("fetch", e => {
       try { const a = await fetch(r); if (a.ok) e.waitUntil(c.put("./", a.clone())); return a; }
       catch (x) { return (await c.match("./")) || Response.error(); }
     })());
+  } else if (/\/data\//.test(u.pathname)) {
+    // données des jeux : en ligne d'abord, dernière copie sans réseau
+    e.respondWith((async () => {
+      const c = await caches.open(C), k = u.origin + u.pathname;
+      try { const a = await fetch(r); if (a.ok) e.waitUntil(c.put(k, a.clone())); return a; }
+      catch (x) { return (await c.match(k)) || Response.error(); }
+    })());
   } else if (/\/(img|media)\//.test(u.pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(C), m = await c.match(r);

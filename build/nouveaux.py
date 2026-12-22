@@ -398,7 +398,78 @@ def helldivers():
     sw = w["statistics"]
     return {"t": t, "p": [pc(p) for p in pl], "ca": [c["planet"]["index"] for c in ca], "w": {k: sw[k] for k in ("terminidKills", "automatonKills", "illuminateKills", "missionsWon", "deaths", "friendlies")}, "o": [{"b": a.get("briefing") or a.get("description") or a.get("title") or "", "e": ms(a["expiration"]) if a.get("expiration") else 0, "r": sum(x.get("amount") or 0 for x in (a.get("rewards") or [a.get("reward")]) if x)} for a in od], "n": N, "s": L}
 
-SRC = {"hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Dead by Daylight (API publique dbd.tricky.lol, images Zawgalicious/DBDImages) ----------------
+CACHE_DD = C
+def dbd():
+    A = "https://dbd.tricky.lol/api/"; R = "Zawgalicious/DBDImages"
+    q = ["characters?locale=fr", "characters", "perks?locale=fr", "perks", "addons?locale=fr", "addons", "items?locale=fr", "items", "offerings?locale=fr", "offerings", "shrine", "versions"]
+    with ThreadPoolExecutor(3) as ex: cf, ce, pf, pe, af, ae, jf, je, of, oe, sh, ve = ex.map(lambda u: js(A + u), q)
+    sha = js(f"https://api.github.com/repos/{R}/commits?per_page=1")[0]["sha"]
+    # images rangées par nom anglais ; réduites puis gardées en cache, car le dépôt est trop gros pour être servi directement
+    import base64, difflib, io, unicodedata
+    nz = lambda s: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", s or "").lower().replace("&", "and"))
+    T = {}
+    for x in js(f"https://api.github.com/repos/{R}/git/trees/{sha}?recursive=1")["tree"]:
+        if x["path"].endswith(".png") and x["path"].count("/") > 2: s = x["path"].split("/"); T.setdefault(s[1] + "/" + s[2], {})[(nz(s[3]) + "/" if s[1] == "addons" and s[2] == "killer" else "") + nz(s[-1][:-4])] = x["path"]
+    cf_ = os.path.join(CACHE_DD, "jeux_ddimg.json"); IM = json.load(open(cf_, encoding="utf-8")) if os.path.exists(cf_) else {}; flou = []
+    def im(en, dossiers, px, pre=""):
+        en = {'William "Bill" Overbeck': "Bill Overbeck", "Detective Tapp": "David Tapp", "Lee Yun-jin": "Yun-Jin Lee", "Leon S. Kennedy": "Leon Scott Kennedy", "Aestri Yazar": "Aestri Baermar"}.get(en, en); k = nz(en); k2 = nz(re.sub(r"^The ", "", en))
+        for d in dossiers:
+            G = T.get(d) or {}; p = G.get(pre + k) or G.get(pre + k2)
+            if not p:
+                m = difflib.get_close_matches(pre + k2, [g for g in G if g.startswith(pre)], 1, .9)
+                if m and re.sub(r"\D", "", m[0]) == re.sub(r"\D", "", pre + k2): p = G[m[0]]; flou.append((en, m[0]))
+            if p: BES[p] = px; return p
+        return ""
+    BES = {}
+    # termes officiels relevés dans les textes français du jeu
+    KW = {"haste": "Rapidité", "exhausted": "Épuisement", "broken": "Brisé", "exposed": "À découvert", "undetectable": "Indétectable", "oblivious": "Inconscient", "endurance": "Endurance", "hindered": "Entrave", "blindness": "Aveuglement", "elusive": "Insaisissable", "hemorrhage": "Hémorragie", "mangled": "Estropiement", "deepwound": "Blessure profonde"}
+    def tx(x):
+        t = x.get("description") or ""; tu = x.get("tunables") or {}
+        def tun(m):
+            v = tu.get(m[1].split(".")[-1].lower()) if isinstance(tu, dict) else None
+            return "?" if v is None else "/".join(str(round(y, 2)).rstrip("0").rstrip(".").replace(".", ",") if isinstance(y, float) else str(y) for y in (v if isinstance(v, list) else [v]))
+        t = re.sub(r"\{Tunable\.([^}]+)\}", tun, t); t = re.sub(r"\{Keyword\.(\w+)\}", lambda m: "<b>" + KW.get(m[1].lower(), m[1]) + "</b>", t); t = re.sub(r"\{Input\.UseItem\}", "le bouton d’objet", t); t = re.sub(r"\{[^}]*\}", "le bouton de capacité", t)
+        t = re.sub(r"<(/?)i>", "", t); t = re.sub(r"<(?!/?(?:b|br|ul|li)>)[^>]*>", "", t); t = re.sub(r"(?:<br>\s*){3,}", "<br><br>", t)
+        return re.sub(r"([.!?])(?=[A-ZÀÉÈÊ])", r"\1 ", t).strip().removeprefix("<br>")
+    bon = lambda x: x.get("name") and "@#" not in x["name"]; ra = lambda x: x.get("rarity") if x.get("rarity") in ("common", "uncommon", "rare", "veryrare", "visceral") else "none"
+    base = lambda k, x, en, *d: {"id": k, "n": x["name"].replace("\xa0", " "), "en": (en.get(k) or x)["name"], "i": im((en.get(k) or x)["name"], *d), "d": tx(x)}
+    ici = {x["item"]: nz(re.sub(r"^The ", "", x["name"])) for x in ce.values() if x["role"] == "killer"}
+    P = [{**base(k, x, pe, ["perks/" + x["role"]], 128), "r": x["role"], "c": str(x["character"]) if x["character"] is not None else "", "k": x["categories"] or [], "l": x["teachable"] or 0} for k, x in pf.items() if bon(x)]
+    AD = {}; IT = []
+    for k, x in af.items():
+        if not bon(x): continue
+        o = {**base(k, x, ae, *((["addons/killer"], 64, ici.get((x["parents"] or [""])[0], "?") + "/") if x["type"] == "poweraddon" else (["addons/survivor"], 128))), "ra": ra(x)}
+        if x["type"] == "poweraddon":
+            for p in x["parents"] or []: AD.setdefault(p, []).append(o)
+        else: IT.append({**o, "t": "addon"})
+    O = ["common", "uncommon", "rare", "veryrare", "visceral", "none"]
+    C = []
+    for k, x in cf.items():
+        c = {"id": k, "n": x["name"], "en": (ce.get(k) or x)["name"], "i": im((ce.get(k) or x)["name"], ["characters/" + x["role"]], 220), "r": x["role"], "p": x["perks"] or [], "b": re.sub(r"<[^>]+>", "", (x["bio"] or "").split("<br>")[0])[:220]}
+        if x["role"] == "killer":
+            t = x["tunables"] or {}; w = jf.get(x["item"]) or {}
+            c.update({"df": x["difficulty"], "h": x["height"], "sp": t.get("MaxWalkSpeed") or 0, "tr": t.get("TerrorRadius") or 0, "a": sorted(AD.get(x["item"], []), key=lambda a: O.index(a["ra"]))})
+            if w.get("name"): c["w"] = {"n": w["name"], "en": (je.get(x["item"]) or w)["name"], "d": re.sub(r"^<b>POUVOIR[^<]*</b>(<br>)*", "", tx(w))}
+        C.append(c)
+    IT = [{**base(k, x, je, [g for g in T if g.startswith("items/")], 128), "ra": ra(x), "t": "item", "ty": x["item_type"] or ""} for k, x in jf.items() if x["type"] == "item" and bon(x) and x.get("description")] + IT
+    OF = [{**base("o_" + k, x, {"o_" + a: b for a, b in oe.items()}, [g for g in T if g.startswith("offerings/")], 128), "ra": ra(x), "t": "offer"} for k, x in of.items() if bon(x) and not x.get("retired")]
+    assert len(P) > 250 and len(C) > 80 and all(len(c.get("a", [1])) for c in C), "données incomplètes"
+    def dl(p):
+        from PIL import Image
+        with urllib.request.urlopen(urllib.request.Request(f"https://raw.githubusercontent.com/{R}/{sha}/" + urllib.parse.quote(p), headers={"User-Agent": UA}), timeout=40) as r: a = Image.open(io.BytesIO(r.read())).convert("RGBA")
+        a.thumbnail((BES[p], BES[p]), Image.LANCZOS); b = io.BytesIO(); a.save(b, "WEBP", quality=66, alpha_quality=60, method=6); return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+    def un(p):
+        try: return p, dl(p)
+        except Exception: return p, ""
+    with ThreadPoolExecutor(12) as ex: neuf = {p: u for p, u in ex.map(un, [p for p in BES if p not in IM]) if u}
+    IM = {p: u for p, u in {**IM, **neuf}.items() if p in BES}
+    if neuf: json.dump(IM, open(cf_, "w", encoding="utf-8"))
+    for x in P + C + IT + OF + [a for c in C for a in c.get("a", [])]: x["i"] = IM.get(x["i"], "") if not x["i"].startswith("data:") else x["i"]
+    if "-v" in sys.argv: print("approchées", flou, "sans image", [x["en"] for x in P + C if not x["i"]], len([1 for c in C for a in c.get("a", []) if not a["i"]]))
+    return {"v": ve["perks"]["version"], "sh": {"e": sh["end"] * 1000, "p": [p["id"] for p in sh["perks"]]}, "p": P, "c": C, "it": IT, "of": OF}
+
+SRC = {"dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -414,7 +485,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(7) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(8) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")

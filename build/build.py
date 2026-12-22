@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd"):
+for _g in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -154,15 +154,19 @@ try:
 except Exception as _x: print("noms anglais :", _x)
 # Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
 _dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
-_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd") if d.get(k)}
+_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}
 if _cos:
     _base["fn"] = {k: v for k, v in d["fn"].items() if k != "cos"}
 bl = "".join(f'<script type="application/json" id="d_{k}">{_dump(v)}</script>\n' for k, v in [*_lz.items(), *([("fncos", _cos)] if _cos else [])])
-js = "window.RR_DATA=" + _dump(_base) + """;(function(D){function z(o,k,id){var v,ok=0;Object.defineProperty(o,k,{enumerable:true,configurable:true,get:function(){if(!ok){var e=document.getElementById(id);v=e?JSON.parse(e.textContent):null;if(e)e.remove();ok=1}return v},set:function(x){v=x;ok=1}})}
-""" + json.dumps(list(_lz)) + """.forEach(function(k){z(D,k,"d_"+k)});if(D.fn&&document.getElementById("d_fncos"))z(D.fn,"cos","d_fncos")})(window.RR_DATA);"""
+# En ligne, ces blocs sont des fichiers data/<jeu>.json demandés à la première visite du jeu (RR_LOAD) ; un jeu pas encore reçu vaut undefined.
+js = "window.RR_DATA=" + _dump(_base) + """;window.RR_EXT=__EXT__;window.RR_TX={};window.RR_WAIT=function(k){return !!(RR_EXT[k]&&RR_TX[k]===undefined)};
+window.RR_LOAD=function(L,low){return Promise.all(L.filter(RR_WAIT).map(function(k){var P=RR_LOAD.p=RR_LOAD.p||{};return P[k]||(P[k]=fetch(RR_EXT[k],low?{priority:"low"}:{}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(t){RR_TX[k]=t;delete P[k]},function(e){delete P[k];throw e}))}))};
+(function(D){function z(o,k,id,x){var v,ok=0;Object.defineProperty(o,k,{enumerable:true,configurable:true,get:function(){if(!ok){if(RR_WAIT(x))return undefined;var e=document.getElementById(id);v=RR_TX[x]!==undefined?JSON.parse(RR_TX[x]):e?JSON.parse(e.textContent):null;if(e)e.remove();if(RR_TX[x])RR_TX[x]="";ok=1}return v},set:function(x){v=x;ok=1}})}
+""" + json.dumps(list(_lz)) + """.forEach(function(k){z(D,k,"d_"+k,k)});if(D.fn&&(RR_EXT.fncos||document.getElementById("d_fncos")))z(D.fn,"cos","d_fncos","fncos")})(window.RR_DATA);"""
+_ext = {}
 if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
     import hashlib
     os.makedirs(os.path.join(WEB, "media"), exist_ok=True)
@@ -172,14 +176,21 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
         open(os.path.join(WEB, name), "wb").write(raw_)
         return name
     js = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{2000,})", _media, js)
-    bl = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{2000,})", _media, bl)
+    os.makedirs(os.path.join(WEB, "data"), exist_ok=True)
+    for _k, _t in re.findall(r'<script type="application/json" id="d_(\w+)">(.*?)</script>', bl, re.S):
+        _t = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{900,})", _media, _t).replace("<\\/", "</").encode("utf-8")
+        open(os.path.join(WEB, "data", _k + ".json"), "wb").write(_t)
+        # nom fixe : une page gardée 10 minutes par un navigateur trouve toujours le fichier
+        _ext[_k] = f"data/{_k}.json?v={hashlib.sha1(_t).hexdigest()[:10]}"
+    bl = ""
+js = js.replace("__EXT__", json.dumps(_ext), 1)
 t = open(os.path.join(B, "objets.template.html"), encoding="utf-8").read()
 import datetime
 t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"))
 assert '<script src="data.js"></script>' in t
 if WEB:
     U = "https://escgaming.github.io/esc-hub/"
-    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
+    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
     head = f"""<meta name="description" content="{ds}">
 <link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">

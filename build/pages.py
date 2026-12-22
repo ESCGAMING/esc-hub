@@ -169,6 +169,14 @@ def generer(d, web):
         P.append(("helldivers-2/codes-stratagemes", "Helldivers 2 : tous les codes de stratagèmes", f"Les {len(hd['s'])} codes de flèches des stratagèmes de Helldivers 2, rangés par famille : frappes, équipement, défense et objectifs.", "hd_hero", "M'entraîner aux codes", hst(0), None))
         MCP["hd"] = ("helldivers-2/codes-stratagemes", ("helldivers-2/stratagem-codes", "Helldivers 2: every stratagem code", f"All {len(hd['s'])} Helldivers 2 stratagem arrow codes, sorted by type: strikes, supply, defense and mission objectives.", "Practice the codes", hst(1)))
 
+    # ---- Dead by Daylight : vitesses des tueurs ----
+    dd = d.get("dd") or {}
+    if dd.get("c"):
+        KL = sorted((c for c in dd["c"] if c["r"] == "killer" and c.get("sp")), key=lambda c: -c["sp"])
+        dst = lambda n, H: f"<table><tr><th>{H[0]}</th><th>{H[1]}</th><th>{H[2]}</th></tr>" + "".join(f'<tr><td>{e(c[n])}</td><td>{c["sp"] / 100:g} m/s ({round(c["sp"] / 4)} %)</td><td>{str(c["tr"] // 100) + " m" if c.get("tr") else "-"}</td></tr>' for c in KL) + "</table>"
+        P.append(("dead-by-daylight/vitesse-tueurs", "Dead by Daylight : vitesse et rayon de terreur des tueurs", f"La vitesse de base et le rayon de terreur des {len(KL)} tueurs de Dead by Daylight, version {dd['v']}.", "dd_speed", "Voir les fiches des tueurs", dst("n", ("Tueur", "Vitesse", "Rayon de terreur")), None))
+        MCP["dd"] = ("dead-by-daylight/vitesse-tueurs", ("dead-by-daylight/killer-speeds", "Dead by Daylight: killer speeds and terror radius", f"Base movement speed and terror radius of all {len(KL)} Dead by Daylight killers, version {dd['v']}.", "Open killer pages", dst("en", ("Killer", "Speed", "Terror radius"))))
+
     # ---- versions anglaises (mêmes données ; noms anglais quand la source les donne) ----
     EN = {}  # chemin français -> (chemin, titre, description, bouton, corps)
     try: NE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_en.json"), encoding="utf-8"))
@@ -239,7 +247,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}

@@ -56,7 +56,7 @@ jobs:
 
       - name: GTA 6, Roblox, ARC Raiders, Overwatch, Deadlock
         working-directory: build
-        run: python nouveaux.py || echo "::warning::nouveaux jeux non récupérés, anciennes copies gardées"
+        run: pip install -q pillow; python nouveaux.py || echo "::warning::nouveaux jeux non récupérés, anciennes copies gardées"
 
       - name: Minecraft (seulement quand une nouvelle version sort)
         working-directory: build
