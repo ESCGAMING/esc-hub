@@ -21,8 +21,9 @@ def js(url, essais=3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"}), timeout=40) as r:
                 return json.load(r)
-        except Exception:
-            if i == essais - 1:
+        except Exception as x:
+            # page absente ou demande refusée : inutile de réessayer
+            if i == essais - 1 or getattr(x, "code", 0) in (400, 404, 422):
                 raise
             time.sleep(3 + 5 * i)
 
@@ -265,7 +266,9 @@ def overwatch():
     try: en = {h["key"]: h["name"] for h in js("https://overfast-api.tekrop.fr/heroes?locale=en-us")}
     except Exception: en = {}
     for h in D: h["en"] = en.get(h["id"], h["n"])
-    return {"heroes": D, "rank": R, "maps": M}
+    # un relevé par jour (30 jours au plus) pour suivre l'évolution
+    h = ancien("ow").get("hist") or {}; h[time.strftime("%Y-%m-%d")] = {k: v[:2] for k, v in (R.get("all") or {}).items()}
+    return {"heroes": D, "rank": R, "maps": M, "hist": {k: h[k] for k in sorted(h)[-30:]}}
 
 # ---------------- Deadlock ----------------
 DL = "https://api.deadlock-api.com/v1/"
@@ -316,6 +319,16 @@ def deadlock():
     try: en = {h["id"]: h["name"] for h in js(DL + "assets/heroes?language=english&only_active=true")}
     except Exception: en = {}
     for h in out: h["en"] = en.get(h["id"], h["n"])
+    # cette semaine comparée à la précédente
+    try:
+        now = int(time.time()) // 3600 * 3600; w = 7 * 86400
+        S7 = [{x["hero_id"]: x for x in js(f"{DL}analytics/hero-stats?min_unix_timestamp={a}&max_unix_timestamp={b}")} for a, b in ((now - w, now), (now - 2 * w, now - w))]
+        T7 = [sum(x["matches"] for x in s.values()) / 12 for s in S7]
+        for h in out:
+            a, b = (s.get(h["id"]) for s in S7)
+            if a and b and a["matches"] > 500 and b["matches"] > 500:
+                h["ev"] = [round(100 * a["wins"] / a["matches"] - 100 * b["wins"] / b["matches"], 2), round(100 * a["matches"] / T7[0] - 100 * b["matches"] / T7[1], 1)]
+    except Exception as e: print("évolution Deadlock :", repr(e)[:120])
     return {"heroes": out, "ct": {a: {b: w for b, w in v.items() if b in ids} for a, v in ct.items() if a in ids}, "sy": {a: {b: w for b, w in v.items() if b in ids} for a, v in sy.items() if a in ids}, "items": U}
 
 SRC = {"g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
@@ -324,7 +337,10 @@ def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
     def un(k):
         f, age = SRC[k]; p = os.path.join(C, f"jeux_{k}.json")
-        if k not in force and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
+        # copie faite avant l'ajout de l'évolution de la méta : à refaire
+        o = ancien(k) if k in ("ow", "dl") else {}
+        vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and not any("ev" in h for h in o.get("heroes") or []))
+        if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
             d = f(); d["at"] = int(time.time() * 1000)
             json.dump(d, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); os.replace(p + ".tmp", p)

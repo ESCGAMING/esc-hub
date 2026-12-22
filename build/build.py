@@ -146,8 +146,16 @@ if os.path.exists(_tj):
     d["troc"] = json.load(open(_tj, encoding="utf-8"))
 d["cdesc"] = {k: v["desc"] for k, v in json.load(open(os.path.join(B, "cargo_desc.json"), encoding="utf-8")).items()}
 
-js = "window.RR_DATA=" + json.dumps(d, ensure_ascii=False, separators=(",", ":")) + ";"
-js = js.replace("</", "<\\/")
+# Les données de chaque jeu sont dans un bloc à part, lu seulement quand on ouvre ce jeu : la page s'ouvre plus vite.
+_dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
+_lz = {k: d[k] for k in ("cs", "va", "lo", "bs", "cod", "g6", "rb", "ar", "are", "ow", "dl") if d.get(k)}
+_cos = (d.get("fn") or {}).get("cos")
+_base = {k: v for k, v in d.items() if k not in _lz}
+if _cos:
+    _base["fn"] = {k: v for k, v in d["fn"].items() if k != "cos"}
+bl = "".join(f'<script type="application/json" id="d_{k}">{_dump(v)}</script>\n' for k, v in [*_lz.items(), *([("fncos", _cos)] if _cos else [])])
+js = "window.RR_DATA=" + _dump(_base) + """;(function(D){function z(o,k,id){var v,ok=0;Object.defineProperty(o,k,{enumerable:true,configurable:true,get:function(){if(!ok){var e=document.getElementById(id);v=e?JSON.parse(e.textContent):null;if(e)e.remove();ok=1}return v},set:function(x){v=x;ok=1}})}
+""" + json.dumps(list(_lz)) + """.forEach(function(k){z(D,k,"d_"+k)});if(D.fn&&document.getElementById("d_fncos"))z(D.fn,"cos","d_fncos")})(window.RR_DATA);"""
 if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
     import hashlib
     os.makedirs(os.path.join(WEB, "media"), exist_ok=True)
@@ -157,6 +165,7 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
         open(os.path.join(WEB, name), "wb").write(raw_)
         return name
     js = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{2000,})", _media, js)
+    bl = re.sub(r"data:image/(webp|png|jpeg);base64,([A-Za-z0-9+/=]{2000,})", _media, bl)
 t = open(os.path.join(B, "objets.template.html"), encoding="utf-8").read()
 import datetime
 t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"))
@@ -180,7 +189,7 @@ if WEB:
     t = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + "<noscript><nav>" + "".join(f'<a href="{c}/">{n}</a> ' for c, n, *_ in PG) + "</nav></noscript>", t, count=1)
     t = t.replace("Site de fans non officiel, ROB RUN © Kefir.", "Site de fans non officiel, ROB RUN © Kefir. Pages à partager : " + " · ".join(f'<a class="lnk" href="{c}/">{n.split(" : ")[0] + " (" + c.split("/")[1].replace("-", " ") + ")"}</a>' for c, n, _t, _l in PG if _l == "fr") + ".", 1) if PG else t
     js += "\nwindow.ESC_PG=" + json.dumps({_t: c for c, n, _t, _l in PG if _l == "fr"}) + ";"
-    open(os.path.join(WEB, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', "<script>" + js + "</script>"))
+    open(os.path.join(WEB, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', bl + "<script>" + js + "</script>"))
     for f in os.listdir(os.path.join(B, "web")):
         shutil.copyfile(os.path.join(B, "web", f), os.path.join(WEB, f))
     open(os.path.join(WEB, "robots.txt"), "w").write("User-agent: *\nAllow: /\nSitemap: " + U + "sitemap.xml\n")
@@ -189,6 +198,6 @@ if WEB:
     sys.exit(0)
 t = t.replace("<!--WEBHEAD-->\n", "")
 blk = ('<script type="text/plain" id="rrimg">' + raw + '</script>') if raw else ""
-open(os.path.join(W, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', blk + "<script>" + js + "</script>"))
+open(os.path.join(W, "index.html"), "w", encoding="utf-8").write(t.replace('<script src="data.js"></script>', blk + bl + "<script>" + js + "</script>"))
 shutil.copyfile(os.path.join(W, "index.html"), os.path.join(W, "ESC-RobRun.html"))  # copie prête à envoyer aux potes
 print(f"items={len(d['items'])} images={len(imgs) or raw.count(chr(10)) + (1 if raw else 0)} missing_images={missing} size={os.path.getsize(os.path.join(W, 'index.html'))//1024} KB")
