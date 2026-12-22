@@ -2026,6 +2026,142 @@ def gta6carte():
     note = lambda t: "Code " + t[5:] if t.startswith("Code ") else next((v for k, v in G6_T.items() if t.startswith(k)), t)
     return {"maj": mois, "g": G6_G, "c": [[k, *G6_C[k][:4], en.get(k, "")] for k in cats], "n": list(N), "f": {str(i): G6_N[n] for n, i in N.items() if n in G6_N}, "a": list(A), "t": [[t, note(t)] for t in T], "v": list(V), "p": P, "lb": lb}
 
+# ---------------- Hades II (fiches et illustrations : Neonsy/NeonHades2, Apache-2.0 ; effets traduits dans hades2_fr.json) ----------------
+def hades2():
+    import base64, collections, io
+    R0 = "https://raw.githubusercontent.com/Neonsy/NeonHades2/"; co = js("https://api.github.com/repos/Neonsy/NeonHades2/commits?per_page=1&path=project/web/src/content/publication.json")[0]; sha = co["sha"]
+    FR = json.load(open(os.path.join(B, "hades2_fr.json"), encoding="utf-8")); PF = FR.pop("_p"); V = 3   # V : à augmenter quand le format change
+    vieux = ancien("ht")
+    if vieux.get("sha") == sha and vieux.get("fmt") == V and os.path.exists(os.path.join(C, "jeux_hten.json")) and "-f" not in sys.argv: return vieux
+    pub, art = js(R0 + sha + "/project/web/src/content/publication.json"), js(R0 + sha + "/project/web/src/content/artwork-production-manifest.json")
+    R, KE = {}, {}
+    for r in pub["records"]: t = r["recordType"].split("/")[1]; R.setdefault(t, {})[r["id"]] = {f["id"].split("/")[-1]: f["value"] for f in r["fields"]}
+    A = {}
+    for a in art["assets"].values():
+        s = (a.get("delivery") or {}).get("source")
+        if s:
+            for k in a["recordKeys"]: A.setdefault(k.split("/", 1)[1], s)
+    EN, manque = {}, []
+    def T(s):
+        s = (s or "").strip(); f = FR.get(s)
+        if s and not f: manque.append(s); return s
+        if s: EN[f] = s
+        return f or ""
+    faire = {}
+    def I(k, px=128):
+        s = A.get(k)
+        if s: faire["h" + str(px) + s[4:-5]] = (s, px); return "\0h" + str(px) + s[4:-5]
+        return ""
+    RO = ["Common", "Rare", "Epic", "Heroic", "Legendary", "Duo"]
+    # valeur affichée et unité, multiplicateurs du joueur à 1
+    def lire(z):
+        r = z["resolution"]; s = z["source"].get("value")
+        if r["kind"] == "resolved":
+            v = r["value"]
+            if isinstance(v, (int, float)) and isinstance(s, (int, float)) and abs(v - s) > 1e-6 and v > 1.5 and any(abs(v - x) < .6 for x in ((s - 1) * 100, s * 100, (1 - s) * 100)): return v, "%"
+            return v, ""
+        x = r["expression"]
+        if not isinstance(s, (int, float)): return None, ""
+        if "LuckMultiplier) * 100" in x or "* HealingMultiplier * 100" in x or "OlympianBoonCount" in x: return round(s * 100, 2), "%"
+        if "UniqueGodCount" in x: return round((s - 1) * 100, 2), "%"
+        return s, ""
+    LAB = {"Damage": "Dégâts", "TooltipDamageBonus": "Bonus de dégâts", "TooltipDamage": "Dégâts", "Chance": "Chances", "DoubleChance": "Chances", "RewardChance": "Chances", "TooltipBonus": "Chances", "TooltipBonusChance": "Chances", "DamageIncrease": "Bonus de dégâts", "TooltipRegen": "Magie rendue", "TooltipManaRecovery": "Magie rendue", "DropManaRestore": "Magie rendue", "TooltipSpeed": "Vitesse", "TooltipAmount": "Armure", "MaxStrikes": "Éclairs", "TooltipTraitNum": "Niveaux", "TooltipRoomInterval": "Combats nécessaires", "DodgeChance": "Esquive", "BurnIncrease": "Vitesse de Scorch", "TooltipHeal": "PV rendus", "ElementCount": "De chaque élément", "TooltipWeaponSpeed": "Vitesse", "TooltipHealth": "PV", "TooltipMana": "Magie max", "ManaCost": "Magie économisée", "TooltipMoneyRewardIncrease": "Or en plus", "TooltipTotalDamageBonus": "Bonus de dégâts", "TooltipSpeedBonus": "Vitesse", "OlympianMultiplier": "Bonus par dieu", "TooltipAttackBonus": "Bonus de dégâts", "TooltipDodgeBonus": "Par bienfait", "TooltipThreshold": "PV minimum", "BonusDamage": "Puissance", "HealthBonus": "PV max", "ManaBonus": "Magie max", "Cooldown": "Attente", "Amount": "Attente", "Speed": "Vitesse", "BurnDamage": "Scorch", "ReportedDamage": "Dégâts", "Multiplier": "Bonus de dégâts", "HealAmount": "PV rendus", "TooltipLuck": "Chance en plus", "BonusHealth": "Part de la Magie", "DelayedKnockbackModifier": "Effet de Glow", "TooltipCashBonus": "Or en plus", "Stacks": "Scorch", "TooltipHealthConversion": "PV rendus", "Duration": "Durée", "FontAmp": "Bonus de Froth", "FontDamage": "Dégâts de Froth", "TooltipManaReservation": "Magie réservée", "TooltipDiscount": "Réduction", "TooltipPercentIncrease": "Bonus", "DurationExtension": "Durée en plus", "TooltipMultiplier": "Bonus", "TooltipShields": "Coups ignorés", "Modifier": "Bonus",
+        "DoorArmor": "Armure par lieu", "RarityValue": "Rareté", "RarityLevel": "Rareté", "TooltipMoney": "Or", "StartingBonus": "Bonus de dégâts", "TooltipDoorHeal": "PV rendus", "IncreasePerRoom": "Par combat", "Levels": "Niveaux", "ManaCount": "Magie max", "Uses": "Utilisations", "TooltipLastStandHealth": "PV rendus", "Count": "Améliorations", "TooltipDuration": "Combats", "SpeedBoost": "Vitesse", "RarityBonus": "Chances", "CardNum": "Cartes", "TooltipSlowDuration": "Durée", "ShieldNum": "Coups ignorés", "Rerolls": "Relances", "TooltipHealthRecovery": "PV rendus", "ReportedLastStands": "Death Defiance", "BlockMultiplier": "Dégâts en moins", "DamageBoost": "Bonus de dégâts", "CritBonusAmount": "Critique", "GrowthValue": "PV et Magie max", "MetaConversionUse": "Utilisations", "ChargePerSecond": "Charge par seconde", "SprintSpeed": "Vitesse", "StartingGold": "Or", "TooltipSpeedIncrease": "Vitesse", "DamageBonus": "Puissance", "SpeedBonus": "Vitesse", "SpeedIncrease": "Vitesse", "Projectiles": "Tirs en plus", "AspectModifier": "Vitesse", "BoonRank": "Niveau des bienfaits", "PulseInterval": "Intervalle", "StackCount": "Charges max", "SplitDamage": "Dégâts", "SprintDamageBonus": "Bonus de dégâts", "TooltipExplosionDamage": "Bonus de dégâts", "Bonus": "Critique"}
+    UN = {"Cooldown": "s", "Duration": "s", "DurationExtension": "s", "TooltipSlowDuration": "s", "PulseInterval": "s", "TooltipSpeed": "%", "Speed": "%", "TooltipMultiplier": "%", "SprintSpeed": "%", "IncreasePerRoom": "%", "AspectModifier": "%"}
+    SP = {("Super Nova", "Damage"): ("Agrandissement", "%"), ("Heaven Strike", "Damage"): ("Dégâts de Blitz", ""), ("Heaven Flourish", "Damage"): ("Dégâts de Blitz", ""), ("Controlled Burn", "Damage"): ("Dégâts", ""), ("Tough Gain", "Damage"): ("Dégâts en moins", ""), ("Hereditary Bane", "TooltipAmount"): ("Dégâts de Hitch", "%"), ("Uncommon Grace", "TooltipSpeedBonus"): ("Bonus de dégâts", "%"), ("Born Gain", "Amount"): ("Magie réservée", ""), ("Ionic Gain", "Amount"): ("Attente", "s"), ("Hard Target", "TooltipDodgeBonus"): ("Ralentissement", "%"), ("Mutual Destruction", "Chance"): ("Chances par PV manquant", "%"), ("Flame Strike", "TooltipDamage"): ("Scorch", ""), ("Flame Flourish", "TooltipDamage"): ("Scorch", ""), ("Broken Resolve", "Modifier"): ("Effet de Weak", "%"), ("Tranquil Gain", "TooltipManaRecovery"): ("Magie rendue", ""), ("Engraved Pin", "TooltipHealth"): ("PV rendus", ""), ("Knuckle Bones", "Damage"): ("PV du Gardien en moins", "%"), ("Evil Eye", "Damage"): ("Bonus de dégâts", "%"), ("White Antler", "Chance"): ("Critique", "%"), ("Aspect of Nergal", "Count"): ("Coups nécessaires", ""), ("Aspect of Melinoë", "Damage"): ("Puissance", ""), ("Aspect of Anubis", "TooltipSpeed"): ("Bonus", "%"), ("Aspect of the Morrigan", "Damage"): ("Dégâts du rituel", ""), ("Aspect of Selene", "ManaCost"): ("Magie nécessaire", ""), ("The Sorceress", "TooltipDamageBonus"): ("Vitesse", "%"), ("Aspect of Medea", "DamageIncrease"): ("Bonus de dégâts", "%"), ("Metallic Droplet", "Duration"): ("Durée", "s"), ("Aspect of Charon", "TooltipDamage"): ("Bonus de dégâts", "%"), ("Local Climate", "TooltipDamage"): ("Bonus de dégâts", "%"), ("Hydraulic Might", "TooltipDamage"): ("Bonus de dégâts", "%")}
+    SKIP = {"PlayerArmor", "UnmodifiedCooldown", "TotalOlympianMultiplier", "TooltipTotalDodgeBonus", "CurrentMultiplier"}
+    def vals(nom, L, niv=1):
+        G, U = collections.OrderedDict(), {}
+        for q in L:
+            for z in q["result"].get("values", []):
+                if z["id"] in SKIP: continue
+                a, u = lire(z); G.setdefault(z["id"], {}).setdefault((RO.index(q["rarity"]), q["level"]), {})[q["endpoint"]] = a; U[z["id"]] = U.get(z["id"]) or u
+        out = []
+        for i, g in G.items():
+            t = {k: v["fixed"] if "fixed" in v else v.get("maximum") if v.get("minimum") == v.get("maximum") else f"{v.get('minimum')}-{v.get('maximum')}" for k, v in g.items()}
+            if len(set(map(str, t.values()))) < 2: continue
+            lab, un = SP.get((nom, i)) or (LAB.get(i), UN.get(i) or U[i])
+            if not lab: manque.append(f"valeur {i} ({nom})"); continue
+            if lab == "Dégâts" and un == "%" : lab = "Bonus de dégâts"
+            f = lambda v: abs(v) if isinstance(v, (int, float)) else {"MetaRank1": "I", "MetaRank2": "II", "MetaRank3": "III"}.get(v, v)
+            rs = sorted({k[0] for k in t}); M = [[f(t.get((r, l))) for l in range(1, niv + 1) if t.get((r, l)) is not None] for r in rs]
+            if nom == "Stutter Step": M = [m[:1] for m in M]
+            out.append([lab, un, rs, M])
+        return out
+    ref = lambda L: [x["id"] for x in L or []]; cout = lambda L: [[x["resource"]["id"], x["amount"]] for x in L or []]
+    DI = {"Aphrodite": "Aphrodite", "Apollo": "Apollon", "Ares": "Arès", "Demeter": "Déméter", "Hephaestus": "Héphaïstos", "Hera": "Héra", "Hermes": "Hermès", "Hestia": "Hestia", "Poseidon": "Poséidon", "Zeus": "Zeus", "Chaos": "Chaos", "Arachne": "Arachné", "Artemis": "Artémis", "Athena": "Athéna", "Circe": "Circé", "Dionysus": "Dionysos", "Echo": "Écho", "Eris": "Éris", "Hecate": "Hécate", "Heracles": "Héraclès", "Icarus": "Icare", "Medea": "Médée", "Narcissus": "Narcisse", "Nemesis": "Némésis", "Odysseus": "Ulysse", "Selene": "Séléné", "Zagreus": "Zagreus", "Prometheus": "Prométhée", "Polyphemus": "Polyphème", "Typhon": "Typhon"}
+    fr = lambda n: [DI.get(n, n), n]
+    note = lambda t, k: next((v[f].get("rating") for f in v if isinstance(v[f], dict) and v[f].get("rating")), "") if (v := R.get(t, {}).get(k)) else ""
+    G = {k: fr(v["name"]) + [I("god:" + k, 240)] for k, v in R["god"].items()}
+    SL = {"Melee": "a", "Secondary": "s", "Ranged": "c", "Rush": "r", "Mana": "m"}; boon = {}
+    for k, v in R["boon"].items():
+        gs = ref(v["god"]); mal = "TrialUpgrade" in gs and v["description"].startswith(("For the next", "The next")) or v["name"] in ("Ordinary", "Rejected")
+        e = v.get("elements") or []; e = [x["id"] if isinstance(x, dict) else x for x in (e if isinstance(e, list) else [])]
+        q = v.get("prerequisites") or {}; Q = [ref(x) for x in q.get("choiceGroups") or []]
+        boon[k] = {"n": v["name"], "g": gs, "k": {"normal": "n", "duo": "d", "legendary": "l", "infusion": "i"}[v["kind"]] if not mal else "x", "s": SL.get((v.get("effects") or {}).get("Slot"), ""), "e": e, "d": T(v["description"]), "r": note("boon-rating", "general:" + k), "q": Q, "v": [] if mal else vals(v["name"], v["level-scaling"], 5), "i": I("boon:" + k)}
+    ham = {k: {"n": v["name"], "w": v["compatibility"]["weapon"]["id"], "d": T(v["description"]), "a": ref(v["compatibility"]["requiredAspects"]) or ref(v["compatibility"]["allowedAspects"]), "i": I("hammer-upgrade:" + k)} for k, v in R["hammer-upgrade"].items()}
+    grille = "The Sorceress,The Wayward Son,The Huntress,Eternity,The Moon,The Furies,Persistence,The Messenger,The Unseen,Night,The Swift Runner,Death,The Centaur,Origination,The Lovers,The Enchantress,The Boatman,The Artificer,Excellence,The Queen,The Fates,The Champions,Strength,Divinity,Judgment".split(",")
+    arc = sorted(({"id": k, "n": v["name"], "c": v["grasp-cost"], "d": T(v["description"]), "v": vals(v["name"], v["rank-costs-effects"]["rankEffects"]), "u": cout(v["rank-costs-effects"]["unlockCosts"]), "up": [cout(x["upgradeFromPreviousCosts"]) for x in v["rank-costs-effects"]["ranks"][1:]], "r": note("arcana-rating", k), "i": I("arcana-card:" + k, 230)} for k, v in R["arcana-card"].items()), key=lambda x: grille.index(x["n"]))
+    g = R["grasp-progression"]["Grasp"]; emp = [[g["starting-capacity"]["startingCapacity"], []]] + [[x["cumulativeCapacity"], cout(x["costs"])] for x in g["upgrade-series"]]
+    rel = {k: {"n": fr(v["character"]), "h": v["gift-track"]["maximumHearts"], "l": v["gift-track"]["eventLockAfterHearts"], "k": (v.get("rewards") or {}).get("id", ""), "i": I("relationship:" + k, 240)} for k, v in R["relationship"].items()}
+    kee = {k: {"n": v["name"], "d": T(v["description"]), "v": vals(v["name"], v["rank-effects"]["rankEffects"]), "t": v["rank-effects"].get("chamberThresholds", []), "b": ((v.get("acquisition") or {}).get("relationship") or {}).get("id", ""), "r": (v.get("leveling-priority") or {}).get("priority", ""), "i": I("keepsake:" + k)} for k, v in R["keepsake"].items()}
+    arm = {k: {"n": v["name-description"]["name"], "d": T(v["name-description"]["description"]), "c": cout(v["unlock-costs"]), "i": I("weapon:" + k, 230)} for k, v in R["weapon"].items()}
+    def guide(k):
+        z = R["aspect-guide"][k]; P = lambda L: [[x["reference"]["id"], x["rating"]] for x in L]; sw = z["strengths-weaknesses"]; bv = z["build-variants"]
+        arcs = lambda q: ref([x["reference"] for x in q["cards"]])
+        return {"q": [T(x) for x in z["playstyle-combat-sequence"]], "p": [T(x) for x in sw["strengths"]], "m": [T(x) for x in sw["weaknesses"]], "f": sw["beginnerDifficulty"], "b": [[x["slot"], x["role"], [y["reference"]["id"] for y in x["preferred"]], [y["reference"]["id"] for y in x["fallback"]]] for x in z["boon-priorities"]], "u": P(z["duo-legendary-targets"]), "h": P(z["hammer-rankings"]), "a": arcs(z["arcana-loadout"]), "as": arcs(bv["safest"]["arcanaLoadout"]), "k": [[x["reference"]["id"], x["stage"]] for x in z["keepsake-route"]], "x": [x["reference"]["id"] for x in z["familiar-hex"]], "r": z["rank-evaluations"]["overallRating"], "rm": next((x["rating"] for x in z["rank-evaluations"]["ranks"] if x["rank"] == "maximum"), ""), "n": {x["context"]: x["rating"] for x in z["context-ratings"]}}
+    asp = {k: {"n": v["name"], "w": v["weapon"]["id"], "d": T(v["description"]), "v": vals(v["name"], v["rank-effects"]), "c": [cout(x["costs"]) for x in v["rank-costs"]], "i": I("weapon-aspect:" + k, 230), "g": guide(k)} for k, v in R["weapon-aspect"].items()}
+    hx = {k: {"n": v["name"], "d": T(v["base-effect"]["description"]), "m": next((lire(z)[0] for z in v["base-effect"]["effects"][0]["result"].get("values", []) if z["id"] == "ManaCost"), None), "p": [[x["name"], x["category"][0], T(x["description"])] for x in v["path-upgrades"]], "r": note("hex-rating", k), "i": I("hex:" + k)} for k, v in R["hex"].items()}
+    voe = {k: {"n": v["name"], "d": T(v["description"]), "r": [[T(x["effect"]), x["fear"]] for x in v["rank-effects"]["ranks"]], "i": I("oath-condition:" + k)} for k, v in R["oath-condition"].items()}
+    ni = {v["name"]: k for k, v in R["incantation"].items()}; inc = {}
+    for k, v in R["incantation"].items():
+        ap = [ni[n] for r in (v["unlock-requirements"] or {}).get("rules", []) if r.startswith("Complete all of these incantations: ") for n in r[36:].rstrip(".").split(", ") if n in ni]; o = v["effects"]["output"]
+        inc[k] = {"n": v["name"], "d": T(v["effects"]["description"]), "c": cout(v["costs"]), "a": ap, "o": [o["resource"]["id"], o["amount"]] if o else 0, "x": 1 if v["effects"]["repeatable"] else 0, "i": I("incantation:" + k)}
+    res = {k: {"n": v["name"], "i": I("resource:" + k)} for k, v in R["resource"].items()}
+    jar = [{"s": v["seed-output"]["seed"]["id"], "p": v["seed-output"]["output"]["id"], "q": v["seed-output"]["amount"], "t": [v["growth"]["growTimeMin"], v["growth"]["growTimeMax"]], "w": v["growth"]["weight"]} for v in R["cultivation"].values()]
+    rn = {k: "The Crossroads" if k == "Home" else v["name"] for k, v in R["region"].items()}
+    reg = {k: {"n": rn[k], "r": (v.get("route") or {}).get("id", ""), "o": (v.get("route") or {}).get("order", 0), "i": I("region:" + k, 320)} for k, v in R["region"].items() if k != "N_SubRooms"}
+    poi = {k: {"z": v["catch-location"]["region"]["id"], "r": v["catch-location"]["rarity"][0], "s": [v["sale"]["currency"]["id"], v["sale"]["amount"]] if v.get("sale") else 0} for k, v in R["fish"].items()}
+    fam = {}
+    for k, v in R["familiar"].items():
+        U = []
+        for u in v["abilities-upgrades"]["upgrades"]:
+            L = u["ranks"]; D = [T(L[0]["description"])]; a = T(L[-1]["description"]); num = lambda s: re.findall(r"\d+(?:-\d+)?", s)
+            for x in L[1:-1]:
+                it = iter(num(x["description"])); f = re.sub(r"\d+(?:-\d+)?", lambda m: next(it, m[0]), a) if len(num(a)) == len(num(x["description"])) and num(a) == num(L[-1]["description"]) else a; EN[f] = x["description"]; D.append(f)
+            U.append([u["name"], D + [T(L[-1]["description"])], [cout(x["costs"]) for x in L]])
+        fam[k] = {"n": v["name"], "u": U, "r": note("familiar-rating", k), "i": I("familiar:" + k, 230)}
+    aid = {k: {"n": v["name-description"]["name"], "d": T(v["name-description"]["description"]), "b": v["provider"]["id"], "i": I("encounter-aid:" + k)} for k, v in R["encounter-aid"].items()}
+    ami = {k: fr(v.get("name") or v.get("name-description", {}).get("name") or k) + [I("encounter-friend:" + k, 240)] for k, v in R["encounter-friend"].items()}
+    for a in aid.values(): ami.setdefault(a["b"], fr(a["b"]) + [I("relationship:NPC_" + a["b"] + "_01", 240)])
+    ene = {k: {"n": v["name"], "t": "g" if "guardian" in v["classification"]["classifications"] else "m" if v["classification"]["classifications"] == ["miniboss"] else "n", "z": [x for x in ref(v["classification"]["regions"]) if x != "N_SubRooms"], "p": v["stats"].get("maximum-life") or 0, "a": v["stats"].get("health-buffer") or 0, "i": I("enemy:" + k, 200)} for k, v in R["enemy"].items()}
+    typ = {"boon": "b", "encounter-aid": "aid", "hammer-upgrade": "h", "weapon-aspect": "as", "familiar": "fam", "hex": "x", "keepsake": "k"}
+    pro = {k: {"n": v["name"], "d": PF.get(v["name"], ""), "l": [[typ[x["recordType"].split("/")[1]], x["id"]] for x in v["objectives"].get("references") or [] if x["recordType"].split("/")[1] in typ], "g": cout(v.get("rewards") if isinstance(v.get("rewards"), list) else [])} for k, v in R["prophecy"].items()}
+    ach = {k: {"n": v["name-description"]["name"], "d": T(v["name-description"]["description"])} for k, v in R["achievement"].items()}
+    mk = [[v["availability"]["category"][0], cout(v["exchange"]["costs"]), cout([v["exchange"]["receive"]])[0]] for v in R["market-offer"].values()]
+    ele = {k: [v["name"], T(v["behavior"]["description"]), I("status-element:" + k)] for k, v in R["status-element"].items()}
+    assert len(boon) > 180 and len(inc) > 80 and len(asp) >= 24 and len(arc) == 25 and len(ham) > 80, "données incomplètes"
+    # illustrations réduites, gardées en cache
+    f = os.path.join(C, "jeux_htimg.json"); IM = json.load(open(f, encoding="utf-8")) if os.path.exists(f) else {}
+    tail = {s: s.replace("/art/", "/art-responsive/256/") for s, _ in faire.values()}
+    def img(z):
+        k, (s, px) = z
+        from PIL import Image
+        for u in (("/art-responsive/640/" + s[5:]) if px > 256 else tail[s], tail[s], s):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(R0 + sha + "/project/web/public" + urllib.parse.quote(u), headers={"User-Agent": UA}), timeout=40) as r: a = Image.open(io.BytesIO(r.read())).convert("RGBA")
+                a = a.crop(a.getbbox()) if a.getbbox() else a; a.thumbnail((px, px), Image.LANCZOS); b = io.BytesIO(); a.save(b, "WEBP", quality=72, method=6); return k, "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+            except Exception: pass
+        return k, ""
+    with ThreadPoolExecutor(12) as ex: neuf = {k: v for k, v in ex.map(img, [z for z in faire.items() if not IM.get(z[0])]) if v}
+    if neuf: IM.update(neuf); json.dump(IM, open(f, "w", encoding="utf-8"))
+    if manque: print("hades2 : textes à traduire", len(manque), manque[:8])
+    if "-v" in sys.argv: print("sans image", [k for k in faire if not IM.get(k)][:20], "images", len(faire), sum(len(IM.get(k, "")) for k in faire) // 1000, "ko")
+    d = {"sha": sha, "fmt": V, "maj": co["commit"]["committer"]["date"][:10], "g": G, "b": boon, "h": ham, "ar": arc, "gr": emp, "rel": rel, "k": kee, "w": arm, "as": asp, "x": hx, "o": voe, "inc": inc, "res": res, "jar": jar, "reg": reg, "poi": poi, "fam": fam, "aid": aid, "ami": ami, "en": ene, "pro": pro, "ach": ach, "mk": mk, "el": ele}
+    d = json.loads(re.sub(r'"\\u0000(h[^"]+)"', lambda m: json.dumps(IM.get(m[1], "")), json.dumps(d)))
+    json.dump(EN, open(os.path.join(C, "jeux_hten.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    return d
+
 # ---------------- Pokémon Champions (tables et textes : projectpokemon/champout, MIT ; noms : Pokémon Showdown, MIT ; usage : jamesrcode/project-red-data ; images : PokeAPI/sprites) ----------------
 def pokechampions():
     import base64, io
@@ -2107,7 +2243,7 @@ def pokechampions():
     N = {T["usa", "seikaku"][k]: v for k, v in T["fra", "seikaku"].items()}
     return {"maj": com, "ty": {k: [tf[k], v] for k, v in ty.items()}, "p": P, "m": W, "a": A, "o": O, "n": N, "u": U, "ui": {"d": jour, "r": us["info"].get("regulation", ""), "e": us["info"].get("teams", 0), "x": 1 if us["info"].get("spreadsEstimated") else 0}, "h": h}
 
-SRC = {"cx": (codes, 0), "cp": (pokechampions, 6), "g6m": (gta6carte, 12), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 4), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+SRC = {"cx": (codes, 0), "cp": (pokechampions, 6), "ht": (hades2, 12), "g6m": (gta6carte, 12), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 4), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -2125,6 +2261,7 @@ def main(force=(), seuls=()):
         if k == "ef" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("efen", "efk", "efken", "efx", "efxen")): vieux = True
         if k == "ww" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("wwen", "wwk", "wwken", "wwh", "wwhen")): vieux = True
         if k == "cp" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("cpen", "cpc")): vieux = True
+        if k == "ht" and not os.path.exists(os.path.join(C, "jeux_hten.json")): vieux = True
         if k == "ru" and not os.path.exists(os.path.join(C, "jeux_rul.json")): vieux = True
         if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"

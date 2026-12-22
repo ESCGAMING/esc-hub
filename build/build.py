@@ -122,7 +122,7 @@ d["imgs"] = imgs
 _ff = os.path.join(B, "cache", "fortnite.json")
 if os.path.exists(_ff):
     d["fn"] = json.load(open(_ff, encoding="utf-8"))
-for _g in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen", "cp", "cpen", "cpc"):
+for _g in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen", "cp", "cpen", "cpc", "ht", "hten"):
     _gf = os.path.join(B, "cache", "jeux_" + _g + ".json")
     if os.path.exists(_gf):
         d[_g] = json.load(open(_gf, encoding="utf-8"))
@@ -159,7 +159,7 @@ if d.get("g6m"):  # carte de GTA 6 : vue d'ensemble dans les données, morceaux 
     d["g6m"]["tu"] = sorted(f[:-5] for f in os.listdir(os.path.join(B, "carte_g6")) if re.match(r"[ab]\d+_\d+\.webp$", f))
     d["g6m"]["b"] = "media/g6a/" if WEB else "https://escgaming.github.io/esc-hub/media/g6a/"
     if WEB: shutil.copytree(os.path.join(B, "carte_g6"), os.path.join(WEB, "media", "g6a"), dirs_exist_ok=True)
-_lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen", "cp", "cpen", "cpc") if d.get(k)}
+_lz = {k: d[k] for k in ("cs", "va", "vas", "lo", "los", "bs", "bsen", "cod", "g6", "g6m", "rb", "rbb", "ar", "are", "ow", "dl", "mc", "pk", "hd", "dd", "dden", "mh", "mhen", "wa", "waen", "gi", "gien", "sr", "sren", "tt", "tten", "pe", "peen", "pet", "peten", "pem", "pemen", "pep", "dt", "dten", "dts", "pw", "pwen", "pwo", "pwoen", "cx", "ru", "rul", "ww", "wwen", "wwk", "wwken", "wwh", "wwhen", "ef", "efen", "efk", "efken", "efx", "efxen", "cp", "cpen", "cpc", "ht", "hten") if d.get(k)}
 _cos = (d.get("fn") or {}).get("cos")
 _cen = (d.get("fn") or {}).pop("cen", None)
 _base = {k: v for k, v in d.items() if k not in _lz}
@@ -227,6 +227,7 @@ if WEB:  # images encodées dans les données -> fichiers media/<empreinte>
     _ic("g6", lambda d: _by(d["chars"], lambda c: c["n"] == "Lucia Caminos"))
     _ic("mc", lambda d: d["pi"]["grass_block"])
     _ic("gi", lambda d: "https://gi.yatta.moe/assets/UI/UI_AvatarIcon_PlayerGirl.png")
+    _ic("ht", lambda d: d["rel"]["NPC_Hecate_01"]["i"])
     _ic("cp", lambda d: next(p for p in d["p"] if p["id"] == "pikachu")["i"])
     _ic("ef", lambda d: d["u"] + next(c for c in d["c"] if c["id"] == "chr_0004_pelica")["i"])
     _ic("ww", lambda d: d["u"] + next(c for c in d["c"] if c["id"] == 1205)["i"] + ".webp")
@@ -262,7 +263,7 @@ t = t.replace("__BUILD__", datetime.datetime.now().strftime("%d/%m/%Y à %H:%M")
 assert '<script src="data.js"></script>' in t
 if WEB:
     U = "https://escgaming.github.io/esc-hub/"
-    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, Monster Hunter Wilds, Warframe, Genshin Impact, Honkai: Star Rail, Teamfight Tactics, Path of Exile 2, Dota 2, Palworld, Rust, Wuthering Waves, Arknights: Endfield, Pokémon Champions, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
+    ds = "ROB RUN, GTA 6, Fortnite, Roblox, ARC Raiders, Overwatch, Deadlock, Minecraft, Pokémon Pocket, Helldivers 2, Dead by Daylight, Monster Hunter Wilds, Warframe, Genshin Impact, Honkai: Star Rail, Teamfight Tactics, Path of Exile 2, Dota 2, Palworld, Rust, Wuthering Waves, Arknights: Endfield, Pokémon Champions, Hades II, CS2, Valorant, LoL, MW4 et Warzone : prix, méta, cartes, listes à cocher et outils. Gratuit, sans pub."
     head = f"""<meta name="description" content="{ds}">
 <link rel="canonical" href="{U}"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f1115"><meta property="og:type" content="website"><meta property="og:site_name" content="ESC"><meta property="og:url" content="{U}">
