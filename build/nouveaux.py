@@ -2026,7 +2026,88 @@ def gta6carte():
     note = lambda t: "Code " + t[5:] if t.startswith("Code ") else next((v for k, v in G6_T.items() if t.startswith(k)), t)
     return {"maj": mois, "g": G6_G, "c": [[k, *G6_C[k][:4], en.get(k, "")] for k in cats], "n": list(N), "f": {str(i): G6_N[n] for n, i in N.items() if n in G6_N}, "a": list(A), "t": [[t, note(t)] for t in T], "v": list(V), "p": P, "lb": lb}
 
-SRC = {"cx": (codes, 0), "g6m": (gta6carte, 12), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 4), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Pokémon Champions (tables et textes : projectpokemon/champout, MIT ; noms : Pokémon Showdown, MIT ; usage : jamesrcode/project-red-data ; images : PokeAPI/sprites) ----------------
+def pokechampions():
+    import base64, io
+    R = "https://raw.githubusercontent.com/"; X = R + "projectpokemon/champout/" + js("https://api.github.com/repos/projectpokemon/champout/commits?per_page=1")[0]["sha"] + "/"
+    def tx(u):
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=60) as r: return r.read().decode("utf-8")
+    liste = lambda d: d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))
+    noms = ["monsname_syn", "zkn_form_syn", "wazaname", "wazainfo_syn", "tokusei", "tokuseiinfo_syn", "itemname", "iteminfo_syn", "seikaku", "typename"]
+    with ThreadPoolExecutor(6) as ex:
+        md = dict(zip(("personal", "waza", "waza_learn", "item"), ex.map(lambda f: liste(js(X + f"masterdata/{f}.json")), ("personal", "waza", "waza_learn", "item"))))
+        L = [(l, f) for l in ("fra", "usa") for f in noms]
+        T = dict(zip(L, ex.map(lambda z: {x["LabelName"]: re.sub(r"\s*\n\s*", " ", x["OriginalText"]).replace("\xa0", " ").strip() for x in js(X + f"rom-txt/{z[0]}/{z[1]}.json")["mSDataSet"]}, L)))
+        dex, csv_, us, com = ex.map(tx, [R + "smogon/pokemon-showdown/HEAD/data/pokedex.ts", R + "PokeAPI/pokeapi/master/data/v2/csv/pokemon.csv", R + "jamesrcode/project-red-data/main/stats.json", "https://api.github.com/repos/projectpokemon/champout/commits?per_page=1"])
+    us = json.loads(us); com = json.loads(com)[0]["commit"]["committer"]["date"][:10]
+    cle = lambda s: re.sub(r"[^a-z0-9]", "", s.lower().replace("é", "e")); api = {l.split(",")[1]: l.split(",")[0] for l in csv_.splitlines()[1:]}
+    D = {}
+    for m in re.finditer(r"\n\t(\w+): \{(.*?)\n\t\},", dex, re.S):
+        b = m[2]; g = lambda r: (re.search(r, b) or [0, ""])[1]; s = re.search(r"baseStats: \{ hp: (\d+), atk: (\d+), def: (\d+), spa: (\d+), spd: (\d+), spe: (\d+)", b)
+        if s and not re.search(r"Gmax|Totem|Busted|Cosplay|Rock-Star|Belle|Pop-Star|PhD|Libre|Starter|Bond|Antique|Fancy|Pokeball|Masterpiece|Four|Hangry", g(r'name: "([^"]+)"')): D.setdefault(int(g(r"num: (-?\d+)")), []).append((g(r'name: "([^"]+)"'), tuple(map(int, s.groups())), re.findall(r'"(\w+)"', g(r"types: \[([^\]]+)\]"))))
+    nt = lambda l: {str(int(k[-3:]) - (int(k[-3:]) > 9)): v for k, v in T[l, "typename"].items()}; ty, tf = nt("usa"), nt("fra")  # le jeu saute le numéro 9 dans ses textes
+    F, FE = T["fra", "zkn_form_syn"], T["usa", "zkn_form_syn"]; P, par, vu, stat = [], {}, set(), ("hp", "atk", "def", "spatk", "spdef", "agi"); ok = {x["id"] for x in md["waza"] if x["available"] == "1"}; lr = {x["id"]: [int(a) for a in x["waza"].split(",") if a in ok] for x in md["waza_learn"]}
+    mots = {"Heat": "Heat", "Wash": "Wash", "Frost": "Frost", "Fan": "Fan", "Mow": "Mow", "Combat": "Combat", "Blaze": "Blaze", "Aqua": "Aqua", "Sunny": "Sunny", "Rainy": "Rainy", "Snowy": "Snowy", "Female": "-F", "Curly": "Curly", "Droopy": "Droopy", "Stretchy": "Stretchy", "Low Key": "Low-Key"}
+    perdu = []
+    for x in md["personal"]:
+        if x["is_valid"] != "1": continue
+        no = int(x["no"]); s = tuple(int(x[k]) for k in stat); fe = FE.get(x["ms_form_lbl"], ""); fr = F.get(x["ms_form_lbl"], ""); t = list(dict.fromkeys((ty[x["type1"]], ty[x["type2"]])))
+        K = [z for z in D.get(no, []) if z[1] == s and sorted(z[2]) == sorted(t)] or [z for z in D.get(no, []) if z[1] == s]
+        if len(K) > 1:
+            m = next((v for k, v in mots.items() if k in fe), None); K = [z for z in K if m and m in z[0]] or [z for z in K if "-" not in z[0]] or K
+        if not K: perdu.append((x["id"], fe)); continue
+        en = K[0][0].replace("\\u2019", "’").replace("\\u00e9", "é"); i = cle(en)
+        if i in vu: par[x["id"]] = i; continue
+        vu.add(i); par[x["id"]] = i; mega = "-Mega" in en
+        n = T["fra", "monsname_syn"][x["ms_name_lbl"]]; n = fr if mega and fr else n if not fr or "-" not in en or fr.startswith(("Motif", "Fleur Rouge")) and en != "Floette-Eternal" else fr if fr.startswith("Motisma") else re.sub(r"\(Race (\w+)\)", lambda m: "(" + m[1].lower() + ")", n + fr.removeprefix("Forme")) if re.match(r"Forme (de Paldea|de Galar|de Hisui|d’Alola)", fr) else f"{n} ({fr[0].lower() + fr[1:]})"
+        if en in ("Kommo-o", "Hakamo-o", "Jangmo-o", "Porygon-Z", "Ho-Oh"): n = T["fra", "monsname_syn"][x["ms_name_lbl"]]
+        a = en.lower().replace("’", "").replace("'", "").replace(". ", "-").replace(".", "").replace(" ", "-").replace("é", "e"); a = {"meowstic-m-mega": "meowstic-male-mega", "meowstic-f-mega": "meowstic-female-mega", "meowstic-f": "meowstic-female", "tauros-paldea-combat": "tauros-paldea-combat-breed", "tauros-paldea-blaze": "tauros-paldea-blaze-breed", "tauros-paldea-aqua": "tauros-paldea-aqua-breed", "indeedee-f": "indeedee-female", "basculegion-f": "basculegion-female", "oinkologne-f": "oinkologne-female"}.get(a, a); num = api.get(a) or str(no)
+        P.append({"k": x["id"], "id": i, "n": n, "e": en, "no": no, "t": [next(k for k, v in ty.items() if v == z) for z in t], "s": list(s), "a": list(dict.fromkeys(int(x[k]) for k in ("toku0", "toku1", "toku2") if x[k] not in ("", "0"))), "w": round(int(x["weight"]) / 10, 1), "im": num, "m": lr.get(x["id"], [])})
+    if perdu: print("champions : formes non reconnues", perdu[:12])
+    par2 = {p["k"]: p for p in P}; O = {}
+    for x in md["item"]:
+        i = int(x["id"]); e = T["usa", "itemname"].get(x["ms_lbl"], ""); f = T["fra", "itemname"].get(x["ms_lbl"], "")
+        if not e: continue
+        O[i] = [f, e.replace("’", "'"), int(x["category_a"]), T["fra", "iteminfo_syn"].get(x["ms_lbl_info"], ""), int(x["vp_conversion"])]
+        if x["personal_usepoke"]:   # pierre : relie la base et sa Méga
+            for b in x["personal_usepoke"].split(","):
+                base = par2.get(b); suf = e.rsplit(" ", 1)[-1] if e[-2:] in (" X", " Y", " Z") else ""
+                M = [p for p in P if base and p["no"] == base["no"] and "-Mega" in p["e"] and (p["e"].endswith("-" + suf) if suf else not re.search(r"-Mega-[XYZ]$", p["e"]))]
+                if base and len(M) > 1: M = [p for p in M if (("-F-" in p["e"]) == base["e"].endswith("-F")) and (base["e"].split("-")[-1] in p["e"] or "Tatsugiri" not in p["e"])] or M
+                for p in M[:1]: p.setdefault("b", base["id"]); p["o"] = i; base.setdefault("g", []).append(p["id"]); p["m"] = 0 if p["m"] == base["m"] else p["m"]
+    utiles = {a for p in P for a in (p["m"] or [])}; W = {}
+    for x in md["waza"]:
+        i = int(x["id"])
+        if i in utiles: W[i] = [T["fra", "wazaname"][x["ms_lbl"]], T["usa", "wazaname"][x["ms_lbl"]].replace("’", "'"), x["type"], int(x["category"]), int(x["power"] or 0), int(x["accuracy"] or 0), int(x["pp"]), int(x["priority"] or 0), int(x["target"]), int(x["direct"] or 0), T["fra", "wazainfo_syn"].get(x["ms_lbl_info"], "")]
+    ab = sorted({a for p in P for a in p["a"]}); A = {a: [T["fra", "tokusei"][f"TOKUSEI_{a:03}"], T["usa", "tokusei"][f"TOKUSEI_{a:03}"].replace("’", "'"), T["fra", "tokuseiinfo_syn"].get(f"TOKUSEIINFO_SYN_{a:03}", "")] for a in ab}
+    assert len(P) > 300 and len(W) > 400 and len(O) > 150 and all(p["a"] and p["n"] for p in P), ("données incomplètes", len(P), len(W), len(O))
+    # usage : clés anglaises -> numéros du jeu
+    ip, iw, ia, io_ = {p["e"]: p["id"] for p in P}, {v[1]: k for k, v in W.items()}, {v[1]: k for k, v in A.items()}, {v[1]: k for k, v in O.items()}
+    top = lambda d, m, n: [[m[k], round(v * 100, 1)] for k, v in sorted((d or {}).items(), key=lambda z: -z[1]) if k in m and v >= .005][:n]
+    U = [{"p": ip[k], "u": round(v["usage"]["real"] * 100, 2), "a": top(v.get("abilities"), ia, 3), "i": top(v.get("items"), io_, 8), "m": top(v.get("moves"), iw, 10), "s": [[z.split(":")[0], [int(q) for q in z.split(":")[1].split("/")], round(n * 100, 1)] for z, n in sorted((v.get("spreads") or {}).items(), key=lambda z: -z[1])[:5]], "t": top(v.get("teammates"), ip, 8)} for k, v in us["pokemon"].items() if k in ip]
+    U.sort(key=lambda z: -z["u"]); jour = us["info"]["generated"][:10]; h = (ancien("cp").get("h") or {}); h[jour] = {z["p"]: z["u"] for z in U}; h = dict(sorted(h.items())[-15:])
+    # images réduites, gardées en cache
+    f = os.path.join(C, "jeux_cpimg.json"); IM = json.load(open(f, encoding="utf-8")) if os.path.exists(f) else {}
+    def img(z):
+        k, u, px = z
+        try:
+            from PIL import Image
+            with urllib.request.urlopen(urllib.request.Request(R + "PokeAPI/sprites/master/sprites/" + u, headers={"User-Agent": UA}), timeout=40) as r: a = Image.open(io.BytesIO(r.read())).convert("RGBA")
+            a = a.crop(a.getbbox()) if a.getbbox() else a; a.thumbnail((px, px), Image.LANCZOS); b = io.BytesIO(); a.save(b, "WEBP", quality=74, method=6); return k, "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+        except Exception: return k, ""
+    slug = lambda s: {"Leek": "stick"}.get(s) or re.sub(r"[^a-z0-9]+", "-", s.lower().replace("'", "")).strip("-")
+    faire = [("p" + p["im"], f"pokemon/other/home/{p['im']}.png", 240) for p in P] + [(f"o{i}", f"items/{slug(o[1])}.png", 48) for i, o in O.items()]; faire = [z for z in dict.fromkeys(faire) if not IM.get(z[0])]
+    with ThreadPoolExecutor(12) as ex: neuf = {k: v for k, v in ex.map(img, faire) if v}
+    if neuf: IM.update(neuf); json.dump(IM, open(f, "w", encoding="utf-8"))
+    for p in P: p["i"] = IM.get("p" + p["im"], ""); p.pop("k")
+    for i, o in O.items(): o.append(IM.get(f"o{i}", ""))
+    if "-v" in sys.argv: print("sans image", [p["e"] for p in P if not p["i"]], [o[1] for o in O.values() if not o[-1]], "sans Méga reliée", [p["e"] for p in P if "-Mega" in p["e"] and "b" not in p])
+    json.dump({"m": {i: T["usa", "wazainfo_syn"].get(f"WAZAINFO_SYN_{i:03}", "") for i in W}, "a": {a: T["usa", "tokuseiinfo_syn"].get(f"TOKUSEIINFO_SYN_{a:03}", "") for a in A}, "o": {i: T["usa", "iteminfo_syn"].get(f"ITEMINFO_SYN_{i:03}", "") for i in O}}, open(os.path.join(C, "jeux_cpen.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"js": open(os.path.join(B, "pokechamp_calc.js"), encoding="utf-8").read()}, open(os.path.join(C, "jeux_cpc.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    N = {T["usa", "seikaku"][k]: v for k, v in T["fra", "seikaku"].items()}
+    return {"maj": com, "ty": {k: [tf[k], v] for k, v in ty.items()}, "p": P, "m": W, "a": A, "o": O, "n": N, "u": U, "ui": {"d": jour, "r": us["info"].get("regulation", ""), "e": us["info"].get("teams", 0), "x": 1 if us["info"].get("spreadsEstimated") else 0}, "h": h}
+
+SRC = {"cx": (codes, 0), "cp": (pokechampions, 6), "g6m": (gta6carte, 12), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 4), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -2043,6 +2124,7 @@ def main(force=(), seuls=()):
         if k == "pw" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("pwen", "pwo", "pwoen")): vieux = True
         if k == "ef" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("efen", "efk", "efken", "efx", "efxen")): vieux = True
         if k == "ww" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("wwen", "wwk", "wwken", "wwh", "wwhen")): vieux = True
+        if k == "cp" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("cpen", "cpc")): vieux = True
         if k == "ru" and not os.path.exists(os.path.join(C, "jeux_rul.json")): vieux = True
         if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
