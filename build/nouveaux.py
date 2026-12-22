@@ -1759,6 +1759,184 @@ def wuwa():
     no = manque(sorted({p for p in [q for x in c for q in (x["i"], x["p"], *x["si"])] + [x["i"] for x in ws] + [x[4] for x in ec.values()] + [x[0] for x in G.values()] + [x[2] for x in m.values()] if p}))
     return {"no": no, "rv": ver, "ver": ".".join(v["GameVer"].split(".")[:2]), "u": IMG, "c": c, "w": ws, "x": list(ec.values()), "g": G, "m": m, "mp": mp, "fx": fx, "el": el, "wt": wt, "xr": xr, "xw": xw, "T": T["fr"]}
 
+# ---------------- Arknights: Endfield (rmxlinux/EndfieldData pour les tables, arknights-tracker pour les images) ----------------
+def endfield():
+    import collections
+    GA = "https://api.github.com/repos/"; RD, RI = "rmxlinux/EndfieldData", "ivaqis/arknights-tracker"; KS = ("efen", "efk", "efken", "efx", "efxen")
+    old = ancien("ef"); s1 = js(GA + RD + "/commits?per_page=1")[0]; s2 = js(GA + RI + "/commits?per_page=1&path=arknights-tracker/static/images")[0]["sha"]; ver = s1["sha"][:10] + s2[:10]
+    if old.get("rv") == ver and all(os.path.exists(os.path.join(C, f"jeux_{k}.json")) for k in KS): return old
+    J = lambda n: js(f"https://raw.githubusercontent.com/{RD}/{s1['sha']}/TableCfg/{n}.json"); LG = ("fr", "en"); TX = {"fr": J("I18nTextTable_FR"), "en": J("I18nTextTable_EN")}
+    IM = {}; pre = "arknights-tracker/static/images/"
+    for x in js(GA + RI + f"/git/trees/{s2}?recursive=1")["tree"]:
+        p = x["path"]
+        if p.startswith(pre) and p.endswith((".webp", ".png")): IM.setdefault(p[len(pre):].rsplit(".", 1)[0].lower(), p[len(pre):])
+    def im(*L): return next((IM[p.lower()] for p in L if p.lower() in IM), "")
+    def num(v, f):
+        m = re.match(r"0(?:\.(0+|#+))?(%?)", f or "0"); d = len(m[1] or "") if m else 0; pc = bool(m and m[2]); v = v * 100 if pc else v; d = max(d, 2 if abs(v) < 10 else 1 if abs(v - round(v)) > .05 else 0); s = f"{v:.{d}f}"
+        return (s.rstrip("0").rstrip(".") if "." in s else s) + ("%" if pc else "")
+    def tx(l, i, bb=None):
+        i = i["id"] if isinstance(i, dict) else i; s = TX[l].get(str(i)) or TX["en"].get(str(i)) or ""; bb = bb or {}
+        def ev(m):
+            a, _, f = m[1].partition(":"); e = re.sub(r"[A-Za-z_]\w*", lambda q: repr(float(bb[q[0].lower()])) if q[0].lower() in bb else "?", a)
+            if "?" in e or not re.fullmatch(r"[\d.eE+\-*/() ]+", e): return "…"
+            try: return num(eval(e, {"__builtins__": {}}), f.strip())
+            except Exception: return "…"
+        s = re.sub(r"\{([^{}]+)\}", ev, s); s = re.sub(r"<[^>]*>", "", s); return re.sub(r"\n{3,}", "\n\n", s.replace("\\n", "\n")).strip()
+    bbd = lambda L: {q["key"].lower(): q["value"] for q in L or []}
+    I = J("ItemTable"); JW = J("SystemJumpTable"); XT = J("TextTable"); SK = J("SkillPatchTable"); PT = J("PotentialTalentEffectTable"); GR = J("CharGrowthTable"); SC = J("SpaceshipCharSkillTable"); SS = J("SpaceshipSkillTable"); PO = J("CharacterPotentialTable"); WR = J("CharWpnRecommendTable")
+    N = {l: {k: {} for k in ("c", "w", "q", "s", "m", "b", "p", "e", "t", "a", "st")} for l in LG}; K = {l: {} for l in LG}; use = collections.OrderedDict()
+    def con(L, g=0):
+        r = [[x["id"], x["count"]] for x in L or [] if x.get("count")] + ([["item_gold", g]] if g else [])
+        for k, _ in r: use[k] = 1
+        return r
+    for k, x in J("CharProfessionTable").items():
+        for l in LG: N[l]["p"][k] = tx(l, x["name"])
+    CT = J("CharTypeTable"); el = {k: "#" + x["color"] for k, x in CT.items()}
+    for k, x in CT.items():
+        for l in LG: N[l]["e"][k] = tx(l, x["name"])
+    for k in "12356":
+        for l in LG: N[l]["t"][k] = tx(l, XT[f"LUA_WEAPON_TYPE_{k}"])
+    AT = J("AttributeShowConfigTable")
+    for k, x in AT.items():
+        for l in LG: N[l]["a"][k] = tx(l, (x.get("list") or [x])[0]["name"])
+    AN = {1: "maxhp", 3: "def", 9: "criticalrate", 17: "normalattackdamageincrease", 29: "healoutputincrease", 32: "normalskilldamageincrease", 39: "str", 40: "agi", 41: "wisd", 42: "will", 50: "physicaldamageincrease", 51: "firedamageincrease", 52: "pulsedamageincrease", 53: "crystdamageincrease", 54: "naturaldamageincrease", 87: "physicalandspellinflictionenhance"}
+    c = []; GT = [0, 1, 3, 2]
+    for i, x in J("CharacterTable").items():
+        if i in ("chr_0002_endminm", "chr_9000_endmin"): continue
+        g = GR[i]; at = {round(a["Attribute"]["attrs"][0]["attrValue"]): {q["attrType"]: q["attrValue"] for q in a["Attribute"]["attrs"]} for a in x["attributes"]}[90]; nd = g["talentNodeMap"]; gs = sorted(g["skillGroupMap"].values(), key=lambda q: GT.index(q["skillGroupType"]) if q["skillGroupType"] in GT else 9)
+        cb = sorted((v for v in nd.values() if v["nodeType"] == 1), key=lambda v: int(re.sub(r"\D", "", v["nodeId"]))); up = {}
+        for q in g["skillLevelUp"]: up.setdefault(q["skillGroupId"], []).append((q["level"], con(q["itemBundle"], q["goldCost"])))
+        c.append({"id": i, "q": x["rarity"], "p": x["profession"], "e": x["charTypeId"], "w": x["weaponType"], "a": [x["mainAttrType"], x["subAttrType"]], "i": im("operators/preview/icon_" + i), "g": im("operators/receptionroom/poster_" + i, "operators/preview/icon_" + i),
+                  "s": [round(at.get(k, 0)) for k in (1, 2, 39, 40, 41, 42)], "ca": [con(v["requiredItem"]) for v in cb], "ct": [[q for _, q in sorted(up.get(v["skillGroupId"], []), key=lambda z: z[0])] for v in gs], "cn": [con(v["requiredItem"]) for v in nd.values() if v["nodeType"] in (3, 4, 5)], "ce": [con(v["requiredItem"]) for v in nd.values() if v["nodeType"] == 2],
+                  "r": [WR.get(i, {}).get(k) or [] for k in ("weaponIds1", "weaponIds2", "weaponIds3")], "si": [im("operators/skills/" + v["icon"]) for v in gs]})
+        bon = collections.OrderedDict()
+        for v in nd.values():
+            if v["nodeType"] == 3:
+                for q in v["attributeNodeInfo"]["attributeModifiers"]: bon[q["attrType"]] = round(bon.get(q["attrType"], 0) + q["attrValue"], 4)
+        c[-1]["bn"] = [[k, v] for k, v in bon.items()]
+        for l in LG:
+            N[l]["c"][i] = tx(l, x["name"]); sk = []
+            for v in gs:
+                rows = []; bb = {}
+                for sid in v["skillIdList"]:
+                    b = (SK.get(sid) or {}).get("SkillPatchDataBundle") or []
+                    if not b: continue
+                    bb = {**bbd(b[-1]["blackboard"]), **bb}
+                    for j, d in enumerate(b[0]["subDescDataList"]):
+                        V = [z["subDescDataList"][j]["desc"] for z in b if len(z["subDescDataList"]) > j]; rows.append([tx(l, d["name"]), V[0] if len(set(V)) == 1 else V])
+                rows = [r for r in rows if r[0]]; b = ((SK.get(v["skillIdList"][0]) or {}).get("SkillPatchDataBundle") or [{}])[-1]
+                sk.append([tx(l, v["name"]), v["skillGroupType"], tx(l, v["desc"], bb), rows, round(b.get("costValue") or 0) if v["skillGroupType"] else 0, round(b.get("coolDown") or 0, 1)])
+            def pte(k):
+                p = PT.get(k) or {}; bb = {}
+                for q in p.get("dataList") or []:
+                    bb.update(bbd(q["attachBuff"]["blackboard"])); bb.update(bbd(q["attachSkill"]["blackboard"])); m = q["skillBbModifier"]
+                    if m["bbKey"]: bb[m["bbKey"].lower()] = m["floatValue"]
+                    y = q["attrModifier"]; z = q["skillParamModifier"]
+                    if y["attrType"] in AN: bb.setdefault(AN[y["attrType"]], y["attrValue"])
+                    if z["skillId"] and z["paramType"] in (1, 2):
+                        o = ((SK.get(z["skillId"]) or {}).get("SkillPatchDataBundle") or [{}])[-1].get("costValue" if z["paramType"] == 1 else "coolDown") or 0
+                        bb.setdefault("costvalue" if z["paramType"] == 1 else "cooldown", o + z["paramValue"] if z["modifyType"] == 1 else z["paramValue"])
+                return tx(l, p.get("desc") or 0, bb)
+            ta = collections.OrderedDict()
+            for v in sorted((v["passiveSkillNodeInfo"] for v in nd.values() if v["nodeType"] == 4), key=lambda v: (v["index"], v["level"])): ta.setdefault(v["index"], [tx(l, v["name"]), []])[1].append(pte(v["talentEffectId"]))
+            K[l][i] = {"k": sk, "t": list(ta.values()), "p": [[tx(l, q["name"]), pte(q["potentialEffectId"])] for q in (PO.get(i) or {}).get("potentialUnlockBundle") or [] if "???" not in pte(q["potentialEffectId"])], "f": [[tx(l, SS[q["skillId"]]["name"]), tx(l, SS[q["skillId"]]["desc"])] for q in (SC.get(i) or {}).get("skillList") or [] if q["skillId"] in SS],
+                       "d": tx(l, x["profileRecord"][0]["recordDesc"]) if x["profileRecord"] else ""}
+    # armes
+    WB = J("WeaponBreakThroughTemplateTable"); WU = J("WeaponUpgradeTemplateTable"); WS = J("WeaponUpgradeTemplateSumTable"); w = []; xw = {}
+    for i, x in J("WeaponBasicTable").items():
+        p = im("weapons/" + i)
+        if not p or i not in I: continue
+        U = WU[x["levelTemplateId"]]["list"]; S = WS[x["levelTemplateId"]]["list"]; B = [b for b in WB[x["breakthroughTemplateId"]]["list"] if b["breakthroughShowLv"]]; sk = x["weaponSkillList"]; r = str(x["rarity"])
+        xw.setdefault(r, [[S[n - 1]["lvUpExpSum"], S[n - 1]["lvUpGoldSum"]] for n in (20, 40, 60, 80, 90)])
+        w.append({"id": i, "q": x["rarity"], "t": x["weaponType"], "i": p, "a": round(U[-1]["baseAtk"]), "ca": [con(b["breakItemList"], b["breakthroughGold"]) for b in B]})
+        for l in LG:
+            Z = []
+            for k in sk:
+                b = (SK.get(k) or {}).get("SkillPatchDataBundle") or []
+                if b: Z.append([tx(l, b[0]["skillName"]).split(" [")[0], [tx(l, y["description"], bbd(y["blackboard"])) for y in b]])
+            N[l]["w"][i] = [tx(l, I[i]["name"]), Z]
+    # équipement
+    F = J("EquipFormulaTable"); CH = J("EquipFormulaChainTable"); ST = J("EquipSuitTable"); q = []; s = {}; out = {f["outcomeEquipId"]: k for k, f in F.items()}
+    for k, x in ST.items():
+        y = x["list"][0]; s[k] = [y["equipCnt"], im("suitLogoW/" + y["suitLogoName"])]; b = ((SK.get(y["skillID"]) or {}).get("SkillPatchDataBundle") or [None])[-1]
+        for l in LG: N[l]["s"][k] = [tx(l, y["suitName"]), tx(l, b["description"], bbd(b["blackboard"])) if b else ""]
+    for i, x in J("EquipTable").items():
+        D = x["displayBaseAttrModifier"]; pc = lambda v: v
+        q.append({"id": i, "q": I[i]["rarity"], "p": x["partType"], "l": x["minWearLv"], "s": x["suitID"] or "", "i": im("equipment/" + I[i]["iconId"]), "d": round(D["attrValue"]), "a": [[y["attrType"] or y["compositeAttr"], y["attrValue"], (y["enhancedAttrValues"] or [0])[-1], y["modifierType"]] for y in x["displayAttrModifiers"]]})
+        for l in LG: N[l]["q"][i] = tx(l, I[i]["name"])
+    CA = J("CompositeAttributeShowConfigTable")
+    for k, x in CA.items():
+        y = (x.get("list") or [x])[0]
+        for l in LG: N[l]["a"][k] = tx(l, y["name"])
+    # usine
+    BT = J("FactoryBuildingTable"); BI = J("FactoryBuildingItemTable"); b = {}; MC = J("FactoryMachineCraftTable"); g1 = lambda L: con([z for a in L for z in a["group"]]); r = []
+    for k, x in MC.items():
+        if x["machineId"] not in BT: continue
+        z = [x["machineId"], x["progressRound"], g1(x["ingredients"]), g1(x["outcomes"]), 1 if x["gasEnv"] else 0]
+        if z not in r: r.append(z)
+    mine = {}
+    for t in ("FactoryMinerTable", "FactoryGasMinerTable"):
+        for k, x in J(t).items():
+            for y in x["mineable"]: use[y["miningItemId"]] = 1; mine.setdefault(y["miningItemId"], []).append([k, round(60000 / x["msPerRound"] * y["produceRate"], 2)])
+    for k, x in J("FactoryFluidPumpInTable").items():   # eau et acide : pompés dans la nature
+        for y in x["enableLiquidIds"]:
+            if y in ("item_liquid_water", "item_liquid_acid"): use[y] = 1; mine.setdefault(y, []).append([k, round(60000 / x["msPerRound"], 2)])
+    hub = {}
+    for x in J("FactoryHubCraftTable").values(): hub[x["outcomes"][0]["id"]] = [con(x["ingredients"]), x["outcomes"][0]["count"]]
+    b2 = {x["buildingId"]: k for k, x in BI.items() if "buildingId" in x}
+    for k, x in BT.items():
+        it = b2.get(k); ic = im(*(["items/" + I[it]["iconId"], "items/items/" + I[it]["iconId"]] if it in I else []), "buildings/icons/" + x["iconOnPanel"])
+        if not tx("fr", x["name"]) or not ic or not (it in hub or any(z[0] == k for z in r)): continue
+        b[k] = [ic, x["powerConsume"], x["range"]["width"], x["range"]["depth"], *(hub.get(it) or [[], 1])]
+        for l in LG: N[l]["b"][k] = [tx(l, x["name"]), tx(l, x["desc"])]
+    r = [z for z in r if z[0] in b]
+    # ventes aux avant-postes, niveau le plus haut
+    v = {}
+    for k, x in J("SettlementBasicDataTable").items():
+        L = x["settlementLevelMap"]; n = max(L, key=int); y = L[n]; Z = sorted(([z["itemId"], z["rewardMoneyCount"]] for z in y["settlementTradeItemMap"].values() if not z["activityId"] and not z["timeId"]), key=lambda z: -z[1])
+        for z in Z: use[z[0]] = 1
+        v[k] = [x["domainId"], int(n), y["moneyMax"], Z]
+        for l in LG: N[l]["st"][k] = tx(l, x["settlementName"])
+    for l in LG:
+        for k, x in J("DomainDataTable").items() if l == "fr" else DD.items(): N[l]["st"][k] = tx(l, x["domainName"])
+        if l == "fr": DD = J("DomainDataTable")
+    # ennemis
+    EA = J("EnemyAttributeTemplateTable"); ED = J("WikiEnemyDropTable"); AB = J("EnemyAbilityDescTable"); en = []; X = {l: {"e": {}, "a": {}, "g": {}} for l in LG}
+    for k, x in J("EnemyTemplateDisplayInfoTable").items():
+        a = EA.get(k) or {}; dr = (ED.get(k) or {}).get("dropItemIds") or []
+        if not tx("fr", x["name"]): continue
+        for z in dr: use[z] = 1
+        at = {y["attrType"]: y["attrValue"] for y in (a.get("levelIndependentAttributes") or {}).get("attrs", [])}
+        en.append({"id": k, "t": x["displayType"], "i": im("enemies/adventure_" + k, "enemies/" + k), "r": [round(at.get(z, 0)) for z in (94, 98, 97, 96, 95)], "d": dr})
+        for l in LG: X[l]["e"][k] = [tx(l, x["name"]), tx(l, x["description"]), [z for z in (tx(l, (AB.get(y) or {}).get("description") or 0) for y in x["abilityDescIds"]) if z]]
+    # succès
+    AG = {}; h = []
+    for k, x in J("AchievementTypeTable").items():
+        for y in x["achievementGroupData"]:
+            AG[y["groupId"]] = k
+            for l in LG: X[l]["g"][k] = tx(l, x["categoryName"])
+    for k, x in J("AchievementTable").items():
+        if x["groupId"] not in AG or not tx("fr", x["name"]): continue
+        L = [x["levelInfos"][n] for n in sorted(x["levelInfos"], key=int)]; h.append([k, AG[x["groupId"]], im(f"achievments/{k}_lv0{L[-1]['achieveLevel']}", f"achievments/{k}", f"achievments/{k}_lv01")])
+        for l in LG: X[l]["a"][k] = [tx(l, x["name"]), "\n".join(z for z in (tx(l, z["desc"]) for z in L[-1]["conditions"]) if z) or tx(l, L[-1]["completeDesc"])]
+    # objets cités
+    EX = {k: y["expGain"] for k, y in J("ExpItemDataMap").items()}
+    for k in ("item_expcard_stage1_high", "item_expcard_stage2_high", "item_weapon_expcard_high"): use[k] = 1
+    m = {}
+    for k in use:
+        x = I.get(k)
+        if not x: continue
+        m[k] = [x["rarity"], im("items/" + x["iconId"], "items/items/" + x["iconId"], "items/" + k), x["type"]]
+        for l in LG: N[l]["m"][k] = [tx(l, x["name"]), tx(l, x["desc"]), list(dict.fromkeys(z for z in (tx(l, JW[y]["desc"]) for y in x["obtainWayIds"] if y in JW) if z))[:6]]
+    LV = J("CharLevelUpTable"); xr = []; sm = lambda a, z, f: sum(LV[str(n)][f] for n in range(a, z) if str(n) in LV)
+    for n in (20, 40, 60, 80, 90): xr.append([sm(1, min(n, 60), "exp"), sm(60, n, "exp") if n > 60 else 0, sm(1, n, "gold")])
+    G = J("GachaCharPoolTypeTable")["0"]; pc = J("GachaCharPoolContentTable"); gp = [[k, x["upCharIds"]] for k, x in J("GachaCharPoolTable").items() if x["type"] == 0 and x["upCharIds"]]
+    ga = [G["star6BaseRate"] / 1e6, G["star6RatePromotePullCount"][0], G["star6RatePromoteValue"][0] / 1e6, G["softGuarantee"], G["hardGuarantee"], G["singlePullCostItemCounts"][-1]]
+    if len(c) < 30 or len(w) < 70 or len(q) < 200 or len(r) < 250 or len(en) < 80 or len(h) < 150 or len(v) < 4: raise ValueError(f"données Endfield incomplètes {len(c)} {len(w)} {len(q)} {len(r)} {len(en)} {len(h)} {len(v)}")
+    def W(n, d): json.dump(d, open(os.path.join(C, f"jeux_{n}.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    W("efen", N["en"]); W("efk", K["fr"]); W("efken", K["en"]); W("efx", {"n": en, "h": h, "T": X["fr"]}); W("efxen", X["en"])
+    return {"rv": ver, "d": s1["commit"]["author"]["date"][:10], "u": f"https://cdn.jsdelivr.net/gh/{RI}@{s2}/{pre}", "c": c, "w": w, "q": q, "s": s, "m": m, "r": r, "b": b, "mi": mine, "v": v, "el": el, "xr": xr, "xw": xw, "ga": ga, "gp": gp, "T": N["fr"]}
+
 # ---------------- codes gratuits de tous les jeux (hoyo-codes.seria.moe, api.ennead.cc) ----------------
 def codes():
     old = ancien("cx"); vu = old.get("vu") or {}; g = {}; j = int(time.time() // 86400)
@@ -1778,7 +1956,7 @@ def codes():
     # jour où le site a vu chaque code pour la première fois ; 0 = déjà là au premier relevé de ce jeu
     return {"g": g, "vu": {f"{k}:{c[0]}": vu.get(f"{k}:{c[0]}", j if any(x.startswith(k + ":") for x in vu) else 0) for k in g for c in g[k]}}
 
-SRC = {"cx": (codes, 0), "ru": (rust, 6), "ww": (wuwa, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+SRC = {"cx": (codes, 0), "ru": (rust, 6), "ww": (wuwa, 6), "ef": (endfield, 6), "pw": (palworld, 12), "dt": (dota, 3), "dts": (dota_stats, 0.9), "pe": (poe2, 6), "pep": (poe2_prix, 0.9), "tt": (tft, 6), "sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "rbb": (rb_badges, 20), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -1793,6 +1971,7 @@ def main(force=(), seuls=()):
         if k == "pe" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("peen", "pet", "peten", "pem", "pemen")): vieux = True
         if k == "tt" and not os.path.exists(os.path.join(C, "jeux_tten.json")): vieux = True
         if k == "pw" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("pwen", "pwo", "pwoen")): vieux = True
+        if k == "ef" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("efen", "efk", "efken", "efx", "efxen")): vieux = True
         if k == "ww" and not all(os.path.exists(os.path.join(C, f"jeux_{x}.json")) for x in ("wwen", "wwk", "wwken", "wwh", "wwhen")): vieux = True
         if k == "ru" and not os.path.exists(os.path.join(C, "jeux_rul.json")): vieux = True
         if k == "dt" and not os.path.exists(os.path.join(C, "jeux_dten.json")): vieux = True
