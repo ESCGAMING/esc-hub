@@ -192,6 +192,21 @@ def generer(d, web):
         P.append(("genshin-impact/livres-aptitude", "Genshin Impact : jours des livres d'aptitude par personnage", f"Quel livre d'aptitude farmer pour chacun des {len(gi['c'])} personnages, et quels jours.", "gi_plan", "Ouvrir le planificateur", gch(0), None))
         if gen: MCP["gi_bk"] = ("genshin-impact/livres-aptitude", ("genshin-impact/talent-books", "Genshin Impact: talent book days for every character", f"Which talent book to farm for all {len(gi['c'])} characters, and on which days.", "Open the planner", gch(1)))
 
+    # ---- Honkai: Star Rail : codes et matériaux des personnages ----
+    sr = d.get("sr") or {}; sen = d.get("sren") or {}
+    if sr.get("c"):
+        CS = [c for c in (sr.get("live") or {}).get("co", []) if c[2] > 1]
+        def sco(k): return ("<table>" + "".join(f'<tr><td><b>{e(c[0])}</b></td><td>{e(", ".join((str(q) + " " if q else "") + (en if k else fr) for fr, en, q in c[1]) or "?")}</td></tr>' for c in CS) + "</table>") if CS else f"<p>{'No confirmed code right now.' if k else 'Aucun code confirmé en ce moment.'}</p>"
+        def sch(k):
+            T = sen if k else sr["T"]; o = ""; M = sr["m"]
+            for x in sorted(sr["c"], key=lambda x: T["c"][x["id"]]["n"]):
+                ids = {str(i) for L in x["ca"] for i, _ in L} | {str(i) for t in x["ct"] for L in t[1] for i, _ in L}; g = lambda s: ", ".join(T["m"][i][0] for i in sorted(ids) if M[i][1] == s and i != "241" and (s != 3 or M[i][0] == 4))
+                o += f'<tr><td>{e(T["c"][x["id"]]["n"])}</td><td>{x["s"][3]}</td><td>{e(g(1))}</td><td>{e(g(3))}</td><td>{e(g(2))}</td></tr>'
+            return "<table><tr>" + "".join(f"<th>{h}</th>" for h in (("Character", "Base SPD", "Ascension boss", "Traces", "Weekly boss") if k else ("Personnage", "VIT de base", "Boss d'élévation", "Traces", "Boss hebdomadaire"))) + f"</tr>{o}</table>"
+        P.append(("honkai-star-rail/codes", "Codes Honkai: Star Rail actifs", "Les codes Honkai: Star Rail confirmés par deux sources, avec leurs récompenses. Mis à jour toutes les heures.", "sr_now", "Voir les codes et bannières", sco(0), None)); MCP["sr_co"] = ("honkai-star-rail/codes", ("honkai-star-rail/active-codes", "Active Honkai: Star Rail codes", "Honkai: Star Rail codes confirmed by two sources, with their rewards. Updated hourly.", "See codes and banners", sco(1)))
+        P.append(("honkai-star-rail/materiaux", "Honkai: Star Rail : matériaux et vitesse de chaque personnage", f"Les matériaux d'élévation et de traces des {len(sr['c'])} personnages, avec leur vitesse de base.", "sr_plan", "Ouvrir le planificateur", sch(0), None))
+        if sen: MCP["sr_ma"] = ("honkai-star-rail/materiaux", ("honkai-star-rail/materials", "Honkai: Star Rail: materials and speed for every character", f"Ascension and trace materials for all {len(sr['c'])} characters, with their base speed.", "Open the planner", sch(1)))
+
     # ---- Warframe : reliques des Warframes prime ----
     wa = d.get("wa") or {}
     if wa.get("f"):
@@ -279,7 +294,7 @@ def generer(d, web):
 
     for fr, x in MCP.values(): EN[fr] = x
 
-    SRC = {"genshin-impact": "Données : genshin-db (MIT), hoyo-codes, ennead.cc. Genshin Impact © HoYoverse.", "warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
+    SRC = {"honkai-star-rail": "Données : StarRailRes (AGPL-3.0), hoyo-codes, ennead.cc. Honkai: Star Rail © HoYoverse.", "genshin-impact": "Données : genshin-db (MIT), hoyo-codes, ennead.cc. Genshin Impact © HoYoverse.", "warframe": "Données : Warframe Community Developers (MIT). Warframe © Digital Extremes.", "monster-hunter-wilds": "Données : wilds.mhdb.io. Monster Hunter Wilds © CAPCOM.", "dead-by-daylight": "Données : dbd.tricky.lol. Dead by Daylight © Behaviour Interactive.", "helldivers-2": "Codes : k33bs/Helldivers-2-Stratagem-JSON-Generator (MIT). Helldivers 2 © Sony Interactive Entertainment, Arrowhead.", "pokemon-pocket": "Données et images : pokemon-tcg-pocket-database (MIT). Pokémon © Nintendo, Creatures, GAME FREAK, The Pokémon Company, DeNA.", "minecraft": "Données : fichiers officiels de Minecraft Java. Minecraft © Mojang.", "rob-run": "Données : robrun.info. ROB RUN © Kefir.", "fortnite": "Données : fortnite-api.com. Fortnite © Epic Games.", "valorant": "Données : valorant-api.com et vlr.gg (matchs pros). Valorant © Riot Games.",
            "cs2": "Données : fichiers du jeu suivis par SteamDatabase, images ByMykel/CSGO-API. Counter-Strike © Valve.", "warzone": "Données : codmunity.gg. Call of Duty © Activision.", "mw4": "Données : codmunity.gg. Call of Duty © Activision.",
            "gta-6": "Données et images : gta.fandom.com (CC BY-SA). Grand Theft Auto © Rockstar Games.", "roblox": "Données : classements publics de Roblox. Roblox © Roblox Corporation.", "arc-raiders": "Données : <a href=\"https://metaforge.app/arc-raiders\">metaforge.app</a>. ARC Raiders © Embark Studios.",
            "overwatch": "Données : Blizzard, via OverFast API. Overwatch © Blizzard Entertainment.", "deadlock": "Données : deadlock-api.com. Deadlock © Valve."}

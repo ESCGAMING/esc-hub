@@ -739,7 +739,120 @@ def genshin():
     json.dump(T["e"], open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     return {"c": ch, "w": we, "a": ar, "o": fo, "n": en, "m": ma, "T": T["f"], "live": {**(old.get("live") or {}), **lv}, "nom": {k: v for k, v in nom.items() if k in util or k in ("mora", "primogem", "hero's wit", "adventurer's experience", "mystic enhancement ore", "fine enhancement ore", "enhancement ore", "wanderer's advice")}, "base": int(time.time() * 1000)}
 
-SRC = {"gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+def rail():
+    old = ancien("sr"); p = os.path.join(C, "jeux_sren.json"); frais = old.get("c") and time.time() * 1000 - (old.get("base") or 0) < 24 * 36e5 and os.path.exists(p)
+    net_ = lambda s: re.sub(r"\s+", " ", s.replace("\\n", " ")).strip()
+    MOTS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
+    def direct(nom):
+        r = {}
+        try: a = {x["code"].strip(): x.get("rewards") or "" for x in js("https://hoyo-codes.seria.moe/codes?game=hkrpg")["codes"] if x.get("status") == "OK"}
+        except Exception: a = {}
+        try: b = {x["code"].strip(): "; ".join(x.get("rewards") or []) for x in js("https://api.ennead.cc/mihoyo/starrail/codes")["active"]}
+        except Exception: b = {}
+        def lots(s):
+            o = []
+            for z in re.split(r"\s*;\s*|,\s+and\s+|,\s+|\s+and\s+", s.replace("’", "'").strip()):
+                m = re.match(r"(.+?)\s*[x×*]\s*([\d,]+)$", z); q = None; n = z.strip()
+                if m: n, q = m[1].strip(), int(m[2].replace(",", ""))
+                elif (m := re.match(r"([\d,]+)(k?)\s+(.+)$", n)): n, q = m[3], int(m[1].replace(",", "")) * (1000 if m[2] else 1)
+                elif (m := re.match(r"(\w+)\s+(.+)$", n)) and m[1].lower() in MOTS: n, q = m[2], MOTS[m[1].lower()]
+                if not n or n.lower() == "free items": continue
+                k = next((k for k in (n.lower(), n.lower().rstrip("s"), n.lower().replace("guides", "guide")) if k in nom), None); o.append([nom[k][0] if k else n, nom[k][1] if k else n, q])
+            return o
+        if a or b: r["co"] = [[c, lots(b.get(c) or "") or lots(a.get(c) or ""), (c in a) + (c in b)] for c in dict.fromkeys([*a, *b]) if re.fullmatch(r"[A-Za-z0-9]{6,30}", c)]
+        try:
+            f, e = (js("https://api.ennead.cc/mihoyo/starrail/calendar?lang=" + l) for l in ("fr", "en")); en = {(k, x.get("id"), x["start_time"]): x["name"] for k in ("events", "challenges") for x in e.get(k, [])}
+            r["ev"] = [[net_(x["name"]), net_(en.get((k, x.get("id"), x["start_time"])) or x["name"]), x["start_time"] * 1000, x["end_time"] * 1000, 1 if k == "challenges" else 0] for k in ("events", "challenges") for x in f.get(k, []) if x.get("name") and x.get("start_time") and x.get("end_time")]
+            L = lambda z: [[str(q["id"]), q["name"], int(q["rarity"])] for q in z or []]
+            r["ba"] = [[x.get("version") or "", L(x.get("characters")), L(x.get("light_cones")), x["start_time"] * 1000, x["end_time"] * 1000] for x in f.get("banners", []) if x.get("start_time")]
+        except Exception as x:
+            if "-v" in sys.argv: print("calendrier :", repr(x)[:120])
+        r["t"] = int(time.time() * 1000); return r
+    if frais:
+        nw = direct(old.get("nom") or {}); old["live"] = {**(old.get("live") or {}), **nw}; old.pop("at", None); return old
+    B_ = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/index_min/"; K = "characters character_ranks character_skills character_skill_trees character_promotions light_cones light_cone_ranks light_cone_promotions relic_sets items paths elements properties relic_main_affixes relic_sub_affixes achievements".split()
+    with ThreadPoolExecutor(6) as ex: R = dict(zip([(l, k) for l in ("fr", "en") for k in K], ex.map(lambda a: json.loads(brut(B_ + a[0] + "/" + a[1] + ".json")), [(l, k) for l in ("fr", "en") for k in K])))
+    F = {k: R["fr", k] for k in K}; E = {k: R["en", k] for k in K}; ver = json.loads(brut("https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/info.json"))["version"]
+    YA = js("https://sr.yatta.moe/api/v2/en/avatar")["data"]["items"]; YR = {str(x["id"]): x["icon"] for x in js("https://sr.yatta.moe/api/v2/en/relic")["data"]["items"].values()}
+    def net(s):
+        s = re.sub(r"\{M#([^}]*)\}\{F#[^}]*\}|\{F#[^}]*\}\{M#([^}]*)\}", lambda m: m[1] or m[2] or "", s or "")
+        return re.sub(r"[ \t]+", " ", re.sub(r"<[^>]*>|\{[^}]*\}", "", s.replace("\\n", "\n"))).strip()
+    def met(s, pr, a):  # met les valeurs fixes dans le texte
+        def g(m):
+            i = int(m[1]) - 1
+            if i >= len(pr): return "?"
+            v = f"{pr[i] * (100 if m[3] else 1):.2f}".rstrip("0").rstrip("."); return (v.replace(".", ",") if a == "f" else v) + (m[3] or "")
+        return net(re.sub(r"#(\d+)\[(i|f\d)\](%?)", g, s or ""))
+    # présentation et faction : fiche de chaque personnage, la copie précédente sert si une fiche ne répond pas
+    try: oe_ = json.load(open(p, encoding="utf-8"))
+    except Exception: oe_ = {}
+    def fiche(a):
+        l, i = a; av = ((((old.get("T") if l == "fr" else oe_) or {}).get("c") or {}).get(i) or {})
+        for _ in range(2):
+            try: f = js(f"https://sr.yatta.moe/api/v2/{l}/avatar/{i}")["data"].get("fetter") or {}; return f.get("description") or av.get("d") or "", f.get("faction") or av.get("g") or ""
+            except Exception: pass
+        return av.get("d") or "", av.get("g") or ""
+    qf = [(l, i) for l in ("fr", "en") for i in F["characters"]]
+    with ThreadPoolExecutor(8) as ex: FI = dict(zip(qf, ex.map(fiche, qf)))
+    cost = lambda L: [[int(m["id"]), m["num"]] for m in L]
+    def cols(pm): return [c[0] if len(set(c)) == 1 else list(c) for c in ([round(x, 5) for x in c] for c in zip(*pm))] if pm else []
+    PA, EL = list(F["paths"]), list(F["elements"]); TY = {"Normal": 0, "BPSkill": 1, "Ultra": 2, "Talent": 3, "Maze": 4, "ElationDamage": 5, "MemospriteSkill": 6, "MemospriteTalent": 7, "Assist": 8}
+    T = {"f": {}, "e": {}}; used = set(); ch = []; noms = {}
+    for i, x in F["characters"].items():
+        y = E["characters"].get(i); pio = "NICKNAME" in x["name"]
+        if not y or not x["skills"] or (pio and int(i) % 2 == 0): continue
+        a2 = [s for s in x["skills"] if s == "1" + s[1:] and len(s) == 7 and s[1:].startswith(i)]; st = [t for t in x["skill_trees"] if len(t) == 8 and t[1:].startswith(i)]; am = bool(a2 and st)
+        sk = a2 if am else x["skills"]; tr = st if am else x["skill_trees"]; rk = ["1" + r for r in x["ranks"]] if am and all("1" + r in F["character_ranks"] for r in x["ranks"]) else x["ranks"]
+        SK = [s for s in sk if s in F["character_skills"] and s in E["character_skills"] and F["character_skills"][s]["type"] in TY and F["character_skills"][s]["desc"]]
+        TR = [F["character_skill_trees"][t] for t in tr]; lv = [t for t in TR if t["max_level"] > 1]; un = [t for t in TR if t["max_level"] == 1]
+        ct = [[TY[F["character_skills"][t["level_up_skills"][0]["id"]]["type"]], [cost(l["materials"]) for l in t["levels"]][1:]] for t in lv if t["level_up_skills"] and t["level_up_skills"][0]["id"] in F["character_skills"]]
+        ct = [c for c in ct if any(c[1])]
+        cx = {}
+        for t in un:
+            for m, n in cost(t["levels"][0]["materials"]) if t["levels"] else []: cx[m] = cx.get(m, 0) + n
+        bo = {}
+        for t in un:
+            for q in (t["levels"][0]["properties"] if t["levels"] else []): bo[q["type"]] = round(bo.get(q["type"], 0) + q["value"], 5)
+        pr = F["character_promotions"][i]; z = pr["values"][6]; s = [round(z[q]["base"] + 79 * z[q]["step"]) for q in ("hp", "atk", "def", "spd")]; ca = [cost(m) for m in pr["materials"][:6]]
+        used |= {m for L in ca for m, _ in L} | {m for c in ct for L in c[1] for m, _ in L} | set(cx); ma = [t for t in un if t["desc"]]
+        ch.append({"id": i, "p": PA.index(x["path"]), "e": EL.index(x["element"]), "r": x["rarity"], "v": (YA.get(i) or {}).get("release") or 0, "s": s, "n": x.get("max_sp") or 0, "ca": ca, "ct": ct, "cx": [[m, n] for m, n in cx.items()], "b": [[q, v] for q, v in bo.items()], "k": [[F["character_skills"][q]["icon"][11:-4], TY[F["character_skills"][q]["type"]], F["character_skills"][q]["max_level"], cols(F["character_skills"][q]["params"])] for q in SK], "mi": [t["icon"][5:-4] for t in ma], "ri": [F["character_ranks"][r]["icon"][11:-4] for r in rk], **({"am": 1} if am else {})})
+        for a, G, pn in (("f", F, "Pionnier"), ("e", E, "Trailblazer")):
+            g = G["characters"][i]; n = net(g["name"]) if not pio else pn + " · " + G["paths"][x["path"]]["name"]
+            if (a, n) in noms: n += " · " + G["paths"][x["path"]]["name"]
+            noms[a, n] = 1; S_ = G["character_skills"]
+            T[a].setdefault("c", {})[i] = {"n": n, "d": net(FI["fr" if a == "f" else "en", i][0]), "g": net(FI["fr" if a == "f" else "en", i][1]), "k": [[net(S_[q]["name"]), net(S_[q]["type_text"]), net(S_[q]["effect_text"]), net(S_[q]["desc"])] for q in SK], "m": [[net(G["character_skill_trees"][t["id"]]["name"]), met(G["character_skill_trees"][t["id"]]["desc"], (t["params"] or [[]])[0], a)] for t in ma], "r": [[net(G["character_ranks"][r]["name"]), net(G["character_ranks"][r]["desc"])] for r in rk]}
+    lc = []
+    for i, x in F["light_cones"].items():
+        if i not in E["light_cones"] or i not in F["light_cone_ranks"]: continue
+        pr = F["light_cone_promotions"][i]; z = pr["values"][6]; ca = [cost(m) for m in pr["materials"][:6]]; used |= {m for L in ca for m, _ in L}
+        lc.append({"id": i, "p": PA.index(x["path"]), "r": x["rarity"], "s": [round(z[q]["base"] + 79 * z[q]["step"]) for q in ("hp", "atk", "def")], "ca": ca, "pm": cols(F["light_cone_ranks"][i]["params"])})
+        for a, G in (("f", F), ("e", E)): T[a].setdefault("l", {})[i] = [net(G["light_cones"][i]["name"]), net(G["light_cone_ranks"][i]["skill"]), net(G["light_cone_ranks"][i]["desc"])]
+    re_ = []
+    for i, x in F["relic_sets"].items():
+        if i not in E["relic_sets"]: continue
+        re_.append({"id": i, "i": YR.get(i, ""), "o": 1 if len(x["desc"]) == 1 else 0})
+        for a, G in (("f", F), ("e", E)): T[a].setdefault("r", {})[i] = [net(G["relic_sets"][i]["name"])] + [net(q) for q in G["relic_sets"][i]["desc"]]
+    ma = {}
+    for m in used:
+        x = F["items"][str(m)]; ma[m] = [x["rarity"], ["Virtual", "AvatarRank", "WeeklyMonsterDrop", "TracePath", "CommonMonsterDrop"].index(x["sub_type"])]
+        for a, G in (("f", F), ("e", E)): q = G["items"][str(m)]; T[a].setdefault("m", {})[str(m)] = [net(q["name"]), [net(w) for w in q.get("come_from") or []][:5]]
+    su = []
+    for i, x in F["achievements"].items():
+        if i not in E["achievements"] or not x["title"]: continue
+        su.append([int(i), int(x["series_id"]), 1 if x["hide"] else 0])
+        for a, G in (("f", F), ("e", E)): q = G["achievements"][i]; T[a].setdefault("h", {})[i] = [net(q["title"]), net(q["desc"]) + (" " + net(q["hide_desc"]) if q.get("hide_desc") else "")]
+    # valeurs des reliques 5 étoiles : statistique principale au niveau 15 et tirages secondaires
+    pc = {"1": "51", "2": "52", "3": "53", "4": "54", "5": "55", "6": "56"}; mp = [[[v["property"], round(v["base"] + 15 * v["step"], 5)] for v in F["relic_main_affixes"][g]["affixes"].values()] for g in pc.values()]
+    sb = [[v["property"], round(v["base"], 6), round(v["step"], 6), v["step_num"]] for v in F["relic_sub_affixes"]["5"]["affixes"].values()]
+    pro = {v["type"]: v["percent"] for v in F["properties"].values()}; vus = {q for L in mp for q, _ in L} | {q[0] for q in sb} | {q for c in ch for q, _ in c["b"]}
+    for a, G in (("f", F), ("e", E)): T[a]["p"] = {v["type"]: net(v["name"]) for v in G["properties"].values() if v["type"] in vus}; T[a]["pa"] = [net(v["name"]) for v in G["paths"].values()]; T[a]["el"] = [net(v["name"]) for v in G["elements"].values()]
+    assert len(ch) > 85 and len(lc) > 160 and len(re_) > 55 and len(ma) > 120 and len(su) > 1800 and len(sb) == 12, f"incomplet {len(ch)} {len(lc)} {len(re_)} {len(ma)} {len(su)}"
+    nom = {net(E["items"][k]["name"]).lower(): [net(x["name"]), net(E["items"][k]["name"])] for k, x in reversed(list(F["items"].items())) if k in E["items"] and x["name"]}
+    lv_ = direct(nom); util = {e.lower() for _, L, _ in lv_.get("co", []) for _, e, _ in L} | {"stellar jade", "credit", "credits", "traveler's guide", "adventure log", "refined aether", "condensed aether", "lost gold fragment", "fuel", "bottled soda", "star rail pass", "star rail special pass"}
+    json.dump(T["e"], open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    return {"ver": ver, "c": ch, "l": lc, "r": re_, "m": ma, "h": su, "mp": mp, "sb": sb, "pc": [k for k, v in pro.items() if v and k in vus], "pi": [v["icon"][5:-4] for v in F["paths"].values()], "ei": [v["icon"][5:-4] for v in F["elements"].values()], "ec": [v["color"] for v in F["elements"].values()], "T": T["f"], "live": {**(old.get("live") or {}), **lv_}, "nom": {k: v for k, v in nom.items() if k in util}, "base": int(time.time() * 1000)}
+
+SRC = {"sr": (rail, 0), "gi": (genshin, 0), "wa": (warframe, 0), "mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -756,7 +869,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(11) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(12) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")
