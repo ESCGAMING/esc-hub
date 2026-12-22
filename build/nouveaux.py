@@ -476,7 +476,91 @@ def dbd():
     if "-v" in sys.argv: print("approchées", flou, "sans image", [x["en"] for x in P + C if not x["i"]], len([1 for c in C for a in c.get("a", []) if not a["i"]]))
     return {"v": ve["perks"]["version"], "sh": {"e": sh["end"] * 1000, "p": [p["id"] for p in sh["perks"]]}, "p": P, "c": C, "it": IT, "of": OF}
 
-SRC = {"dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
+# ---------------- Monster Hunter Wilds (API publique wilds.mhdb.io, textes du jeu ; emblèmes RoboMechE/MHWilds-Database, dessins d'objets CC BY-SA du wiki Monster Hunter via lazywalker/zukan-assets) ----------------
+MH_T = ["great-sword", "long-sword", "sword-shield", "dual-blades", "hammer", "hunting-horn", "lance", "gunlance", "switch-axe", "charge-blade", "insect-glaive", "bow", "light-bowgun", "heavy-bowgun"]
+def wilds():
+    import base64, io
+    A = "https://wilds.mhdb.io/"
+    q = ["monsters", "items", "skills", "decorations", "charms", "armor/sets", "locations"] + ["weapons?q=" + urllib.parse.quote(json.dumps({"kind": k})) for k in MH_T]
+    with ThreadPoolExecutor(3) as ex: R = list(ex.map(lambda u: js(A + u), [l + "/" + u for l in ("fr", "en") for u in q]))
+    n = len(q); L = {"fr": R[:n], "en": R[n:]}
+    prop = lambda s: re.sub(r"\s+", " ", (s or "").replace("\xa0", " ")).strip()
+    def textes(r):
+        mo, it, sk, de, ch, ar, lo = r[:7]; W = [w for x in r[7:] for w in x]
+        return {"m": {m["id"]: [prop(m["name"]), prop(m["description"]), prop(m["features"]), prop(m["tips"])] + [{w["id"]: prop(w["condition"]) for w in m["weaknesses"] if w["condition"]}] for m in mo},
+            "it": {i["id"]: prop(i["name"]) for i in it}, "l": {l["id"]: l["name"] for l in lo}, "w": {w["id"]: prop(w["name"]) for w in W}, "j": {d["id"]: prop(d["name"]) for d in de},
+            "s": {s["id"]: [prop(s["name"]), prop(s["description"]), [[prop(k["name"]), prop(k["description"]), k["setPiecesRequired"] or 0, k["level"]] for k in s["ranks"]]] for s in sk},
+            "a": {a["id"]: [prop(a["name"])] + [prop(p["name"]) for p in a["pieces"]] for a in ar}, "c": {k["id"]: prop(k["name"]) for c in ch for k in c["ranks"]}}
+    TF, TE = textes(L["fr"]), textes(L["en"])
+    mo, it, sk, de, ch, ar, lo = L["fr"][:7]; W = [w for x in L["fr"][7:] for w in x]
+    assert len(mo) >= 30 and len(it) > 600 and len(W) > 1000 and len(ar) > 150 and all(len(x) > 50 for x in L["fr"][7:]), "données incomplètes"
+    S_ = lambda x: [[k["skill"]["id"], k["level"]] for k in x or []]; Q = lambda x: [[k["item"]["id"], k["quantity"]] for k in x or []]
+    G = ["slash", "blunt", "pierce", "fire", "water", "thunder", "ice", "dragon", "stun"]
+    # images : emblèmes des monstres (réduits, gardés en cache) et dessins vectoriels des objets
+    import xml.etree.ElementTree as ET
+    GH = "https://raw.githubusercontent.com/"
+    cf_ = os.path.join(C, "jeux_mhimg.json"); IM = json.load(open(cf_, encoding="utf-8")) if os.path.exists(cf_) else {}
+    def lire(u):
+        with urllib.request.urlopen(urllib.request.Request(GH + u, headers={"User-Agent": UA}), timeout=40) as r: return r.read()
+    def svg(b):
+        E = ET.fromstring(b); X = "{http://www.w3.org/2000/svg}"
+        def net(e):
+            for k in [k for k in e.attrib if "{" in k or k in ("version", "width", "height", "docname")]: del e.attrib[k]
+            for k, v in e.attrib.items():
+                if k in ("d", "transform", "gradientTransform", "viewBox"): e.attrib[k] = re.sub(r"-?\d*\.\d{3,}(?:e-?\d+)?", lambda m: f"{float(m[0]):.2f}".rstrip("0").rstrip(".") if k == "d" else f"{float(m[0]):.4g}", re.sub(r"\s+", " ", v))
+                if k == "style": e.attrib[k] = ";".join(x for x in v.split(";") if re.match(r"\s*(fill|stroke|opacity|stop|display|filter|mix|clip|mask)", x) and "-inkscape" not in x)
+            for c in list(e):
+                if not str(c.tag).startswith(X) or c.tag == X + "metadata": e.remove(c)
+                else: net(c)
+            e.text = e.tail = None
+        ET.register_namespace("", X[1:-1]); net(E); return "data:image/svg+xml," + urllib.parse.quote(ET.tostring(E, encoding="unicode"), safe=" =:/;,'()#".replace("#", ""))
+    def dl(k):
+        try:
+            if k[0] == "s": return k, svg(lire(f"lazywalker/zukan-assets/HEAD/source/item-icons/{k[2:]}-white.svg"))
+            from PIL import Image
+            a = Image.open(io.BytesIO(lire(f"RoboMechE/MHWilds-Database/HEAD/monster/assets/icons/{urllib.parse.quote(k[2:])}_Icon.png"))).convert("RGBA")
+            a = a.crop(a.getbbox()); a.thumbnail((360, 360), Image.LANCZOS); b = io.BytesIO(); a.save(b, "WEBP", quality=78, alpha_quality=75, method=6); return k, "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+        except Exception as x:
+            if "-v" in sys.argv: print(k, repr(x)[:120])
+            return k, ""
+    DES = {"certificate": "ticket", "powder": "medicine", "plant": "herb", "extract": "sac", "gem": "ball", "skull": "head", "medulla": "monster-part", "phial": "bottle", "fishing-rod": "bait", "curative": "medicine", "smoke": "smoke-bomb", "nut": "seed", "drug": "medicine", "honey": "nectar", "web": "spiderweb", "potion": "bottle",
+        "capture-net": "net", "camping-kit": "box", "grill": "meat", "trap-tool": "trap", "poop": "dung", "cooking-cheese": "meat-edible", "cooking-mushroom": "mushroom-edible", "cooking-shellfish": "crab", "cooking-egg": "egg", "cooking-garlic": "herb-edible", "sprout": "herb"}
+    MEME = {"slinger-ammo", "ore", "scale", "hide", "claw", "shell", "voucher", "meat", "bone", "mushroom", "tail", "seed", "bomb", "wing", "pill", "knife", "mantle", "coin", "armor-sphere", "bug", "plate", "egg", "trap", "barrel", "whetstone", "binoculars", "fish", "crystal"}
+    des = lambda k: "s:" + (DES.get(k) or (k if k in MEME else "bullet" if k.startswith("ammo") else "question-mark"))
+    en = {m["id"]: m["name"] for m in L["en"][0]}
+    M = [{"id": m["id"], "en": en[m["id"]], "sp": m["species"], "hp": m["baseHealth"], "sz": [m["size"][k] for k in ("base", "mini", "silver", "gold")] if m.get("size") else 0, "lo": [l["id"] for l in m["locations"]],
+        "w": [[w.get("element") or w.get("status") or w.get("effect"), w["level"], w["id"]] for w in m["weaknesses"]], "r": [w.get("element") or w.get("status") or w.get("effect") for w in m["resistances"]], "va": sorted({v["kind"] for v in m["variants"]}),
+        "p": [[p["part"]] + [round(p["multipliers"][g] * 100) for g in G] + [p["health"] or 0, p["kinsectEssence"] or ""] for p in m["parts"]],
+        "l": [[r["item"]["id"], [[k["kind"], 1 if k["rank"] == "high" else 0, k["quantity"], k["chance"], k["part"] or ""] for k in r["conditions"]]] for r in m["rewards"]],
+        "i": "m:" + en[m["id"]].replace(" ", "_")} for m in mo]
+    I = {i["id"]: [i["rarity"], des(i["icon"]["kind"]) if i.get("icon") else "", (i.get("icon") or {}).get("color") or "", i["value"]] for i in it}
+    TY = ["s:" + k.replace("sword-shield", "sword-and-shield") for k in MH_T]; PI = ["s:" + k for k in ("helmet", "chestplate", "armguard", "waist", "leggings", "decoration", "charm")]
+    def arme(w):
+        k = w["crafting"] or {}; o = {"id": w["id"], "t": MH_T.index(w["kind"]), "ra": w["rarity"], "at": w["damage"]["display"], "rw": w["damage"]["raw"], "af": w["affinity"], "sl": w["slots"], "sk": S_(w["skills"]), "e": [[s.get("element") or s.get("status"), s["damage"]["display"], 1 if s["hidden"] else 0] for s in w["specials"]],
+            "cr": Q(k.get("craftingMaterials")), "up": Q(k.get("upgradeMaterials")), "pr": (k.get("previous") or {}).get("id") or 0, "z": k.get("upgradeZennyCost") or k.get("craftingZennyCost") or 0}
+        if w.get("sharpness"): o["sh"] = list(w["sharpness"].values())
+        if w.get("defenseBonus"): o["df"] = w["defenseBonus"]
+        return {x: v for x, v in o.items() if v not in (0, [], "") or x in ("id", "t")}
+    AR = [{"id": a["id"], "sb": (a.get("setBonusSkill") or a.get("bonus") or {}).get("id") or 0, "gb": (a.get("groupBonusSkill") or a.get("groupBonus") or {}).get("id") or 0,
+        "p": [[["head", "chest", "arms", "waist", "legs"].index(p["kind"]), p["defense"]["base"], p["defense"]["max"], [p["resistances"][e] for e in ("fire", "water", "thunder", "ice", "dragon")], p["slots"], [s for s in S_(p["skills"])], Q((p.get("crafting") or {}).get("materials"))] for p in a["pieces"]],
+        "rk": 1 if a["pieces"][0]["rank"] == "high" else 0, "ra": max(p["rarity"] for p in a["pieces"])} for a in ar if a["pieces"]]
+    d = {"m": M, "it": I, "w": [arme(w) for w in W], "a": AR, "c": [[k["id"], k["rarity"], S_(k["skills"]), Q((k.get("crafting") or {}).get("materials"))] for c in ch for k in c["ranks"]],
+        "j": [[x["id"], x["slot"], x["rarity"], 1 if x["kind"] == "weapon" else 0, S_(x["skills"])] for x in de], "s": {s["id"]: s["kind"] for s in sk},
+        "l": [{"id": l["id"], "z": l["zoneCount"], "c": len(l["camps"])} for l in lo],
+        "T": TF}
+    BES = {m["i"] for m in M} | {x[1] for x in I.values() if x[1]} | set(TY) | set(PI)
+    with ThreadPoolExecutor(8) as ex: neuf = {k: u for k, u in ex.map(dl, [k for k in BES if k not in IM]) if u}
+    IM = {k: u for k, u in {**IM, **neuf}.items() if k in BES}
+    if neuf: json.dump(IM, open(cf_, "w", encoding="utf-8"))
+    ics = sorted(k for k in IM if k[0] == "s"); d["ic"] = [IM[k] for k in ics]; num = lambda k: ics.index(k) if k in ics else -1
+    for x in I.values(): x[1] = num(x[1])
+    for m in M: m["i"] = IM.get(m["i"], "")
+    d["t"], d["pi"] = [num(k) for k in TY], [num(k) for k in PI]
+    json.dump(TE, open(os.path.join(C, "jeux_mhen.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    if "-v" in sys.argv: print("sans image", [m["en"] for m in M if not m["i"]], "objets", sum(x[1] < 0 for x in I.values()), "/", len(I), d["t"], d["pi"], "couleurs", sorted({x[2] for x in I.values()}))
+    return d
+
+SRC = {"mh": (wilds, 24), "dd": (dbd, 3), "hd": (helldivers, 0), "pk": (pocket, 12), "g6": (gta, 6), "rb": (roblox, 0.6), "ar": (arc, 20), "are": (arc_ev, 0.6), "ow": (overwatch, 20), "dl": (deadlock, 12)}  # âge maximal en heures
 
 def main(force=(), seuls=()):
     os.makedirs(C, exist_ok=True)
@@ -485,6 +569,7 @@ def main(force=(), seuls=()):
         # copie faite avant l'ajout de l'évolution de la méta : à refaire
         o = ancien(k) if k in ("ow", "dl") else {}
         vieux = (k == "ow" and not o.get("hist")) or (k == "dl" and (not any("ev" in h for h in o.get("heroes") or []) or not any("en" in i for i in o.get("items") or [])))
+        if (k == "dd" and not os.path.exists(os.path.join(C, "jeux_dden.json"))) or (k == "mh" and not os.path.exists(os.path.join(C, "jeux_mhen.json"))): vieux = True
         if k not in force and not vieux and os.path.exists(p) and time.time() - os.path.getmtime(p) < age * 3600: return f"{k}: à jour"
         try:
             d = f(); d["at"] = int(time.time() * 1000)
@@ -492,7 +577,7 @@ def main(force=(), seuls=()):
             return f"{k}: ok"
         except Exception as e:
             return f"{k}: erreur {type(e).__name__} {str(e)[:120]}" + (" (ancienne copie gardée)" if os.path.exists(p) else "")
-    with ThreadPoolExecutor(8) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
+    with ThreadPoolExecutor(9) as ex: print("nouveaux jeux:", " | ".join(ex.map(un, [k for k in SRC if not seuls or k in seuls])))
 
 if __name__ == "__main__":
     try: sys.stdout.reconfigure(encoding="utf-8")
